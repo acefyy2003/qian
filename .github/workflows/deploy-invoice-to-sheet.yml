@@ -1,0 +1,73 @@
+name: invoice-to-sheet
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/invoice-to-sheet/**'
+      - '.github/workflows/deploy-invoice-to-sheet.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: invoice-to-sheet-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 构建与测试
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/invoice-to-sheet
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/invoice-to-sheet/package-lock.json
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 单元测试 / PDF 解析 e2e
+        run: npm test
+
+      - name: 构建（注入公钥等公开变量）
+        run: npm run build
+        env:
+          VITE_LICENSE_PUBKEY: ${{ vars.VITE_LICENSE_PUBKEY }}
+          VITE_PRO_URL: ${{ vars.VITE_PRO_URL }}
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: invoice-to-sheet-dist
+          path: apps/invoice-to-sheet/dist
+          retention-days: 7
+
+  deploy:
+    name: 部署到 Cloudflare Pages
+    needs: build
+    # 只有显式开启时才部署，避免未配置 Secrets 的 fork / 新仓库报红
+    if: ${{ vars.ENABLE_CF_PAGES == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: invoice-to-sheet-dist
+          path: apps/invoice-to-sheet/dist
+
+      - name: 发布
+        run: >
+          npx --yes wrangler@4 pages deploy apps/invoice-to-sheet/dist
+          --project-name="${{ vars.CF_PAGES_PROJECT || 'qian-invoice' }}"
+          --branch=main
+          --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
