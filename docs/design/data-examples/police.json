@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "wanted": {
+    "max_points": 1500,
+    "thresholds": [100, 250, 500, 800, 1200],
+    "decay": {
+      "enabled": true,
+      "delay_seconds": 30,
+      "points_per_second": 2
+    },
+    "response": [
+      {
+        "stars": 1,
+        "cruisers": 2,
+        "interceptors": 0,
+        "armored": 0,
+        "foot_per_car": 2,
+        "roadblock": false,
+        "roadblock_chance": 0.0,
+        "spike_strips": false,
+        "helicopters": 0,
+        "search_radius": 80,
+        "escape_seconds": 15,
+        "spawn_interval": 8,
+        "max_units": 3
+      },
+      {
+        "stars": 2,
+        "cruisers": 3,
+        "interceptors": 1,
+        "armored": 0,
+        "foot_per_car": 2,
+        "roadblock": true,
+        "roadblock_chance": 0.3,
+        "spike_strips": false,
+        "helicopters": 0,
+        "search_radius": 110,
+        "escape_seconds": 20,
+        "spawn_interval": 7,
+        "max_units": 5
+      },
+      {
+        "stars": 3,
+        "cruisers": 4,
+        "interceptors": 1,
+        "armored": 0,
+        "foot_per_car": 3,
+        "roadblock": true,
+        "roadblock_chance": 0.7,
+        "spike_strips": true,
+        "helicopters": 0,
+        "search_radius": 150,
+        "escape_seconds": 25,
+        "spawn_interval": 5,
+        "max_units": 7
+      },
+      {
+        "stars": 4,
+        "cruisers": 5,
+        "interceptors": 2,
+        "armored": 0,
+        "foot_per_car": 3,
+        "roadblock": true,
+        "roadblock_chance": 1.0,
+        "spike_strips": true,
+        "helicopters": 1,
+        "search_radius": 190,
+        "escape_seconds": 30,
+        "spawn_interval": 4,
+        "max_units": 9
+      },
+      {
+        "stars": 5,
+        "cruisers": 7,
+        "interceptors": 3,
+        "armored": 1,
+        "foot_per_car": 3,
+        "roadblock": true,
+        "roadblock_chance": 1.0,
+        "spike_strips": true,
+        "helicopters": 2,
+        "search_radius": 230,
+        "escape_seconds": 35,
+        "spawn_interval": 3,
+        "max_units": 12
+      }
+    ],
+    "escape": {
+      "star_down_interval": 5,
+      "bribe_per_star": 500,
+      "cooldown_seconds": 10,
+      "spray_max_stars": 2,
+      "spray_hidden_seconds": 10,
+      "surrender_max_stars": 2,
+      "surrender_hold_seconds": 2,
+      "no_spawn_seconds_after_clear": 10
+    },
+    "arrest": {
+      "fee": 250,
+      "cash_percent": 0.1,
+      "respawn": "poi_police_hq"
+    },
+    "death": {
+      "fee_min": 100,
+      "fee_max": 2000,
+      "cash_percent": 0.1
+    }
+  },
+  "crimes": [
+    { "id": "red_light", "points": 5, "cooldown": 3, "witness_required": true },
+    { "id": "bump_pedestrian", "points": 10, "cooldown": 2, "witness_required": true },
+    { "id": "carjack", "points": 35, "cooldown": 2, "witness_required": true },
+    { "id": "smash_window", "points": 15, "cooldown": 2, "witness_required": true },
+    { "id": "public_shooting", "points": 50, "cooldown": 3, "witness_required": true },
+    { "id": "assault_civilian", "points": 40, "cooldown": 2, "witness_required": true },
+    { "id": "kill_civilian", "points": 120, "cooldown": 1, "witness_required": true },
+    { "id": "kill_police", "points": 500, "cooldown": 1, "witness_required": false },
+    { "id": "destroy_police_car", "points": 80, "cooldown": 2, "witness_required": true },
+    { "id": "store_robbery", "points": 60, "cooldown": 5, "witness_required": true },
+    { "id": "restricted_area", "points": 30, "cooldown": 5, "witness_required": true },
+    { "id": "vehicle_explosion", "points": 80, "cooldown": 2, "witness_required": true },
+    { "id": "camera_destroyed", "points": 30, "cooldown": 3, "witness_required": false },
+    { "id": "hit_police_car", "points": 30, "cooldown": 3, "witness_required": true }
+  ],
+  "roadblocks": {
+    "distance_min": 300,
+    "distance_max": 500,
+    "units": 3,
+    "spike_strips_from_star": 3
+  },
+  "helicopter": {
+    "hp": 300,
+    "speed_kmh": 60,
+    "view_radius": 120,
+    "spotlight_radius": 18,
+    "search_altitude": 40
+  },
+  "police": {
+    "cruiser_model": "veh_patrol_cruiser",
+    "interceptor_model": "veh_interceptor",
+    "foot_hp": 100,
+    "swat_hp": 180,
+    "heavy_hp": 260,
+    "weapon_patrol": "wpn_pistol_m9",
+    "weapon_swat": "wpn_rifle_ranger",
+    "siren_audible_m": 200,
+    "call_reinforcement_seconds": 20,
+    "no_enter_districts": ["dist_blackwater"]
+  }
+}
