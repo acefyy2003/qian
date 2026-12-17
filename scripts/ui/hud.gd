@@ -62,6 +62,9 @@ var _tutorial_key := ""
 var _tutorial_t := 0.0
 var _rob_state: Dictionary = {}
 var _mission_prompt: Dictionary = {}
+var _pending_failure: Dictionary = {}
+var _fade_t := 0.0
+var _fade_dur := 0.0
 
 var star_tex: Texture2D = preload("res://assets/art/kit/ui/ui_star_full.png")
 var star_empty_tex: Texture2D = preload("res://assets/art/kit/ui/ui_star_empty.png")
@@ -83,6 +86,7 @@ func setup(p: Player, c: CityData, m: MissionManager) -> void:
 	Game.money_changed.connect(func(_v): _refresh_shop())
 	player.damaged.connect(_on_damaged)
 	Loc.language_changed.connect(func(_l): _apply_language())
+	Game.flush_notify_queue()
 
 
 func _build() -> void:
@@ -207,6 +211,9 @@ func show_arrest(fine: int) -> void:
 	_arrest_t = 0.0
 	_death = false
 	map_open = false
+	if result_panel and result_panel.visible:
+		_stash_result()
+		result_panel.visible = false
 
 
 func hide_arrest() -> void:
@@ -258,7 +265,10 @@ func _on_paint() -> void:
 		painter.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.35, 0.02, 0.02, 0.45))
 		painter.draw_string(Cfg.font_bold, Vector2(0, vp.y * 0.44), Loc.t("death.title"),
 			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 64, Color(0.95, 0.9, 0.9))
-		painter.draw_string(Cfg.font_regular, Vector2(0, vp.y * 0.44 + 52), Loc.t("death.sub"),
+		var death_sub := "death.sub"
+		if missions and missions.has_active() and missions.has_retry():
+			death_sub = "death.sub_mission"
+		painter.draw_string(Cfg.font_regular, Vector2(0, vp.y * 0.44 + 52), Loc.t(death_sub),
 			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 24, Color(0.85, 0.8, 0.8))
 	if _arrest:
 		painter.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.03, 0.08, 0.72))
@@ -276,16 +286,40 @@ func _on_paint() -> void:
 	if map_open:
 		painter.draw_string(Cfg.font_bold, Vector2(0, 40), Loc.t("map.title") + "  [M]",
 			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 26, Cfg.ACCENT)
+	if _fade_t > 0.0:
+		var t := 1.0 - _fade_t / maxf(0.01, _fade_dur)
+		var a := sin(clampf(t, 0.0, 1.0) * PI)
+		painter.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.01, 0.01, 0.02, a * 0.92))
 
 
 func show_death() -> void:
 	_death = true
 	map_open = false
 	_arrest = false
+	# 死亡优先级最高：先收起已显示的结果面板，失败参数挂起。
+	if result_panel and result_panel.visible:
+		_stash_result()
+		result_panel.visible = false
 
 
-func hide_death() -> void:
+func hide_death(flush: bool = true) -> void:
 	_death = false
+	if flush:
+		_flush_pending_failure()
+
+
+func has_pending_failure() -> bool:
+	return not _pending_failure.is_empty()
+
+
+func clear_pending_failure() -> void:
+	_pending_failure = {}
+
+
+## 喷漆/黑屏过场：alpha 0→1→0 的淡出淡入。
+func flash_fade(duration: float) -> void:
+	_fade_dur = maxf(0.2, duration)
+	_fade_t = _fade_dur
 
 
 func _draw_status(vp: Vector2) -> void:
@@ -303,15 +337,21 @@ func _draw_status(vp: Vector2) -> void:
 	var money_text := "$%s" % Loc.thousands(Game.money)
 	painter.draw_string(font, Vector2(vp.x - 420, 58), money_text, HORIZONTAL_ALIGNMENT_RIGHT, 380, 38,
 		Color(0.55, 0.92, 0.6))
+	# 通缉星底板：空星在草地/红立面/夜景上也能读出（QA-1205）。
+	var panel := star_panel_rect()
+	painter.draw_rect(panel, Color(0.03, 0.04, 0.06, 0.55))
+	painter.draw_rect(panel, Color(1, 1, 1, 0.10), false, 1.0)
 	for i in 5:
-		var star_pos := Vector2(vp.x - 330 + i * 58, 104)
+		var star_pos := Vector2(panel.position.x + 12 + i * 58, 104)
 		var filled := i < Game.wanted
-		var alpha := 1.0 if filled else 0.30
+		var alpha := 1.0 if filled else 0.65
 		if filled and _wanted_pulse > 0.01:
 			alpha = 0.75 + 0.25 * sin(_clock * 10.0)
+		if not filled:
+			painter.draw_circle(star_pos + Vector2(24, 24), 20.0, Color(0.02, 0.03, 0.05, 0.40))
 		var tex := star_tex if filled else star_empty_tex
-		painter.draw_texture_rect(tex, Rect2(star_pos, Vector2(48, 48)), false,
-			Color(1.0, 0.86, 0.35, alpha))
+		var tint := Color(1.0, 0.86, 0.35, alpha) if filled else Color(1.0, 0.92, 0.65, alpha)
+		painter.draw_texture_rect(tex, Rect2(star_pos, Vector2(48, 48)), false, tint)
 	var dn := get_tree().get_first_node_in_group("daynight")
 	var weather := get_tree().get_first_node_in_group("weather")
 	var clock_text := "--:--"
@@ -541,6 +581,7 @@ func _process(delta: float) -> void:
 	_damage_flash = maxf(0.0, _damage_flash - delta * 2.2)
 	_wanted_pulse = maxf(0.0, _wanted_pulse - delta * 0.5)
 	_tutorial_t = maxf(0.0, _tutorial_t - delta)
+	_fade_t = maxf(0.0, _fade_t - delta)
 	if _arrest:
 		_arrest_t += delta
 	if result_panel and result_panel.visible and not _result_persistent:
@@ -552,9 +593,14 @@ func _process(delta: float) -> void:
 	_notifs = _notifs.filter(func(n): return n["t"] > 0.0)
 	_update_prompt()
 	if player:
-		_objective = missions.current_objective() if missions else ""
-		_objective_title = missions.current_title() if missions else ""
-		_mission_prompt = missions.mission_interact_state() if missions else {}
+		if _death:
+			_objective = ""
+			_objective_title = ""
+			_mission_prompt = {}
+		else:
+			_objective = missions.current_objective() if missions else ""
+			_objective_title = missions.current_title() if missions else ""
+			_mission_prompt = missions.mission_interact_state() if missions else {}
 	# HUD 绘制限流到 45 Hz，降低软件渲染下的每帧开销。
 	_redraw_t += delta
 	if _redraw_t >= 1.0 / 45.0:
@@ -836,6 +882,7 @@ func show_mission_result(mission: Dictionary, success: bool, text: String) -> vo
 
 
 ## 失败面板：持久显示，关闭后 HUD 仍保留回发布点/检查点指引。
+## 死亡/被捕优先级更高时只挂起参数，等遮罩结束后再显示（QA-1201）。
 func show_mission_failed(title_key: String, reason: String, retry: bool, giver_poi: String) -> void:
 	_result_success = false
 	_result_title_key = title_key
@@ -843,9 +890,27 @@ func show_mission_failed(title_key: String, reason: String, retry: bool, giver_p
 	_result_retry = retry
 	_result_giver = giver_poi
 	_result_persistent = true
+	if _death or _arrest:
+		_pending_failure = {"title_key": title_key, "reason": reason, "retry": retry, "giver": giver_poi}
+		return
 	_render_result("")
 	result_panel.visible = true
 	result_close.visible = true
+
+
+func _stash_result() -> void:
+	if _result_success or not _result_persistent:
+		return
+	_pending_failure = {"title_key": _result_title_key, "reason": _result_reason,
+		"retry": _result_retry, "giver": _result_giver}
+
+
+func _flush_pending_failure() -> void:
+	if _pending_failure.is_empty():
+		return
+	var p := _pending_failure
+	_pending_failure = {}
+	show_mission_failed(str(p["title_key"]), str(p["reason"]), bool(p["retry"]), str(p["giver"]))
 
 
 func hide_mission_failed() -> void:
@@ -914,6 +979,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_open_help()
 		get_viewport().set_input_as_handled()
+
+
+func star_panel_rect() -> Rect2:
+	var vp := painter.size if painter else Vector2.ZERO
+	return Rect2(vp.x - 342.0, 98.0, 300.0, 56.0)
+
+
+func star_states() -> Array:
+	var out: Array = []
+	for i in 5:
+		out.append("filled" if i < Game.wanted else "empty-with-base")
+	return out
+
+
+func money_rect() -> Rect2:
+	var vp := painter.size if painter else Vector2.ZERO
+	return Rect2(vp.x - 420.0, 26.0, 380.0, 36.0)
+
+
+func clock_rect() -> Rect2:
+	var vp := painter.size if painter else Vector2.ZERO
+	return Rect2(vp.x - 420.0, 154.0, 380.0, 52.0)
+
+
+func minimap_rect() -> Rect2:
+	var vp := painter.size if painter else Vector2.ZERO
+	return Rect2(30.0, vp.y - MINIMAP_SIZE - 34.0, MINIMAP_SIZE, MINIMAP_SIZE)
 
 
 func menu_allowed() -> bool:

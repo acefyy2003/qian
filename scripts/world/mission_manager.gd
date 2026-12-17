@@ -31,6 +31,13 @@ var _return_poi := ""
 var _mission_owner: Pedestrian = null
 var _carjack_wanted_applied := false
 var _revision_notice := ""
+var _defend_t := 0.0
+var _defend_started := false
+var _wave_idx := 0
+var _leave_t := 0.0
+var _leave_warned := false
+var _car_critical_sent := false
+var _spray_t := 0.0
 
 
 func setup(c: CityData, p: Player, s: Spawner, h: HUD, m: MissionMarker) -> void:
@@ -49,9 +56,19 @@ func setup(c: CityData, p: Player, s: Spawner, h: HUD, m: MissionMarker) -> void
 		resume_active()
 	else:
 		_maybe_auto_start()
-	if _revision_notice != "":
-		Game.say(Loc.t("mission.revision_reset"), Cfg.ACCENT)
 	_ambient_timer = randf_range(60.0, 110.0)
+
+
+## 迁移提示由 game.gd 在 HUD 就绪、载入遮罩结束后延迟发出（QA-1203）。
+func has_revision_notice() -> bool:
+	return _revision_notice != ""
+
+
+func emit_revision_notice() -> void:
+	if _revision_notice == "":
+		return
+	_revision_notice = ""
+	Game.say(Loc.t("mission.revision_reset"), Cfg.ACCENT, 2)
 
 
 func _maybe_auto_start() -> void:
@@ -164,6 +181,10 @@ func return_poi_name() -> String:
 
 func current_time_left() -> float:
 	if not active_mission.is_empty() and state == "active":
+		var steps: Array = active_mission.get("steps", [])
+		if _defend_started and step_index < steps.size() \
+				and str((steps[step_index] as Dictionary).get("type", "")) == "defend":
+			return maxf(0.0, float((steps[step_index] as Dictionary).get("duration", 60.0)) - _defend_t)
 		if _step_time_left > 0.0:
 			return _step_time_left
 		return _time_left
@@ -184,6 +205,10 @@ func _step_target(st: Dictionary) -> Vector2:
 		var cv: Vehicle = _vehicle_map.get(str(def.get("key", "target")), null)
 		if is_instance_valid(cv):
 			return cv.global_position
+	if str(st.get("type", "")) == "spray":
+		var sv: Vehicle = _vehicle_map.get(str(st.get("target_vehicle", "target")), null)
+		if is_instance_valid(sv):
+			return sv.global_position
 	var target := str(st.get("target", ""))
 	if target.begins_with("poi."):
 		var base := city.poi_pos(target)
@@ -209,6 +234,20 @@ func mission_interact_state() -> Dictionary:
 	if step_index >= steps.size():
 		return {}
 	var st: Dictionary = steps[step_index]
+	if str(st.get("type", "")) == "spray":
+		if player == null or player.vehicle != null or Game.input_blocked:
+			return {}
+		var sv: Vehicle = _vehicle_map.get(str(st.get("target_vehicle", "target")), null)
+		if not is_instance_valid(sv):
+			return {}
+		if player.global_position.distance_to(sv.global_position) > float(st.get("radius", 140.0)):
+			return {}
+		return {
+			"active": true,
+			"progress": _spray_t,
+			"required": float(st.get("hold_seconds", 2.0)),
+			"text": Loc.t(str(st.get("obj", ""))),
+		}
 	if str(st.get("type", "")) != "interact":
 		return {}
 	if player == null or player.vehicle != null or Game.input_blocked:
@@ -290,7 +329,13 @@ func resume_active() -> void:
 	_step_time_left = 0.0
 	_retry = Game.mission_state.get("checkpoint", {})
 	_retry_ready = not _retry.is_empty()
+	if _retry_ready:
+		# 读档只回到最近检查点，不恢复半波次/半喷漆等中间状态。
+		step_index = mini(step_index, int(_retry.get("step", step_index)))
+		Game.mission_state["step"] = step_index
 	_begin_step(true)
+	if _retry_ready:
+		_restore_checkpoint_vehicles()
 
 
 func _begin_step(resume: bool = false) -> void:
@@ -302,6 +347,13 @@ func _begin_step(resume: bool = false) -> void:
 	var st: Dictionary = steps[step_index]
 	_stop_t = 0.0
 	_interact_t = 0.0
+	_defend_t = 0.0
+	_defend_started = false
+	_wave_idx = 0
+	_leave_t = 0.0
+	_leave_warned = false
+	_car_critical_sent = false
+	_spray_t = 0.0
 	_step_time_left = float(st.get("time_limit", 0.0))
 	var target := _step_target(st)
 	var obj := Loc.t(str(st.get("obj", "")))
@@ -352,6 +404,12 @@ func _begin_step(resume: bool = false) -> void:
 			if not cdef.is_empty() and not _has_vehicle(ckey):
 				_spawn_key_vehicle(ckey, str(cdef.get("id", "sports")), target, 0.0)
 			_spawn_mission_owner(st, target)
+		"defend":
+			var dkey := str(st.get("require_vehicle", ""))
+			if dkey != "" and not _has_vehicle(dkey):
+				_spawn_key_vehicle(dkey, "sports", target, 0.0)
+		"spray":
+			pass
 	if bool(st.get("checkpoint", false)) and not resume:
 		_save_checkpoint()
 	if marker:
@@ -379,8 +437,18 @@ func _on_carjack_taken(st: Dictionary) -> void:
 	if _carjack_wanted_applied:
 		return
 	var owner_def: Dictionary = st.get("owner", {})
-	var radius := float(owner_def.get("witness_radius", 260.0))
 	var stars := int(st.get("wanted_on_enter", 1))
+	# require_witness=false（M03 帮派车）：无论车主是否目击/存活都升星。
+	if not bool(st.get("require_witness", true)):
+		Game.add_wanted(stars)
+		_carjack_wanted_applied = true
+		Game.say(Loc.t("notify.m03_alarm" if stars >= 2 else "notify.carjack_witness"), Cfg.RED, 1)
+		if is_instance_valid(_mission_owner) and not _mission_owner.dead:
+			_mission_owner.set_physics_process(true)
+			_mission_owner.hostile = true
+			_mission_owner.threat = player.global_position
+		return
+	var radius := float(owner_def.get("witness_radius", 260.0))
 	if is_instance_valid(_mission_owner) and not _mission_owner.dead \
 			and player.global_position.distance_to(_mission_owner.global_position) <= radius:
 		Game.add_wanted(stars)
@@ -444,6 +512,12 @@ func _on_step_dialog_done() -> void:
 
 
 func _on_enemy_died(_ped) -> void:
+	var steps0: Array = active_mission.get("steps", [])
+	if step_index >= steps0.size():
+		return
+	# defend 的敌人死亡不计入 kill 进度（波次结束由计时判定）。
+	if str((steps0[step_index] as Dictionary).get("type", "")) != "kill":
+		return
 	progress["kills"] = int(progress.get("kills", 0)) + 1
 	Game.mission_state["progress"] = progress
 	var steps: Array = active_mission.get("steps", [])
@@ -516,6 +590,10 @@ func _check_step(delta: float) -> void:
 			if player.vehicle == cv:
 				_on_carjack_taken(st)
 				_advance()
+		"defend":
+			_check_defend(delta, st)
+		"spray":
+			_check_spray(delta, st)
 		"interact":
 			if player.vehicle != null:
 				_interact_t = 0.0
@@ -550,6 +628,172 @@ func _check_step(delta: float) -> void:
 			pass
 
 
+func _smoke_mode() -> bool:
+	return "--smoke" in OS.get_cmdline_args() or "--smoke" in OS.get_cmdline_user_args()
+
+
+## 冒烟专用：快进防守计时；正常游玩不生效。
+func debug_skip_defend() -> void:
+	if not _smoke_mode() or state != "active":
+		return
+	var steps: Array = active_mission.get("steps", [])
+	if step_index >= steps.size():
+		return
+	var st: Dictionary = steps[step_index]
+	if str(st.get("type", "")) != "defend":
+		return
+	_defend_started = true
+	_defend_t = float(st.get("duration", 60.0))
+	_wave_idx = (st.get("waves", []) as Array).size()
+	_end_defend()
+
+
+## s4 防守：到达停稳 → 保存检查点 → 60 s / 3 波 → 结束推进。
+func _check_defend(delta: float, st: Dictionary) -> void:
+	var key := str(st.get("require_vehicle", ""))
+	var dv: Vehicle = _vehicle_map.get(key, null)
+	if key != "" and (not is_instance_valid(dv) or dv.destroyed_flag):
+		fail_mission("vehicle_destroyed")
+		return
+	if not _defend_started:
+		if player.vehicle == null or not is_instance_valid(dv) or player.vehicle != dv:
+			_stop_t = 0.0
+			return
+		var arrive := float(st.get("arrive_radius", 192.0))
+		if player.global_position.distance_to(dv.global_position) <= arrive \
+				and dv.global_position.distance_to(_step_poi_pos(st)) <= arrive \
+				and absf(dv.speed) < 26.0:
+			_stop_t += delta
+			if _stop_t >= float(st.get("stop_seconds", 1.0)):
+				_save_checkpoint()
+				_defend_started = true
+				_defend_t = 0.0
+				_wave_idx = 1
+				_step_time_left = 0.0
+				Game.say(Loc.t("notify.m03_defend_start"), Cfg.ACCENT, 1)
+				_spawn_defend_wave(st, 0)
+		else:
+			_stop_t = 0.0
+		return
+	_defend_t += delta
+	var waves: Array = st.get("waves", [])
+	while _wave_idx < waves.size() and _defend_t >= float((waves[_wave_idx] as Dictionary).get("at", 0.0)):
+		_spawn_defend_wave(st, _wave_idx)
+		_wave_idx += 1
+	if is_instance_valid(dv) and dv.health < dv.max_health * 0.4 and not _car_critical_sent:
+		_car_critical_sent = true
+		Game.say(Loc.t("notify.m03_car_critical"), Cfg.RED, 1)
+	var leash := float(st.get("leash_radius", 280.0))
+	if is_instance_valid(dv) and player.global_position.distance_to(dv.global_position) > leash:
+		_leave_t += delta
+		if _leave_t >= float(st.get("leash_grace", 8.0)):
+			fail_mission("left_area")
+			return
+		if _leave_t > 4.0 and not _leave_warned:
+			_leave_warned = true
+			Game.say(Loc.t("mission.defend_return"), Cfg.RED, 1)
+	else:
+		_leave_t = 0.0
+		_leave_warned = false
+	if _defend_t >= float(st.get("duration", 60.0)):
+		_end_defend()
+		_advance()
+
+
+func _step_poi_pos(st: Dictionary) -> Vector2:
+	var target := str(st.get("target", ""))
+	if target.begins_with("poi."):
+		var base := city.poi_pos(target)
+		var off: Array = st.get("offset", [0, 0])
+		return base + Vector2(float(off[0]), float(off[1]))
+	return _step_target(st)
+
+
+func _spawn_defend_wave(st: Dictionary, idx: int) -> void:
+	var waves: Array = st.get("waves", [])
+	if idx < 0 or idx >= waves.size():
+		return
+	var alive := 0
+	for e in _enemies:
+		if is_instance_valid(e) and not (e as Pedestrian).dead:
+			alive += 1
+	var max_alive := int(st.get("max_alive", 6))
+	var count := mini(int((waves[idx] as Dictionary).get("count", 3)), maxi(0, max_alive - alive))
+	if count <= 0:
+		return
+	var base := _step_target(st)
+	if not is_instance_valid(_vehicle_map.get(str(st.get("require_vehicle", "")), null)):
+		base = city.poi_pos(str(st.get("target", "")))
+	var sr: Array = st.get("spawn_radius", [360, 520])
+	for i in count:
+		var ang := randf() * TAU
+		var d := randf_range(float(sr[0]), float(sr[1]))
+		var ped := spawner.spawn_ped("gang", base + Vector2(cos(ang), sin(ang)) * d, base)
+		if is_instance_valid(ped):
+			ped.hostile = true
+			ped.died.connect(_on_enemy_died)
+			_enemies.append(ped)
+	Game.say(Loc.t("notify.m03_wave", {"n": idx + 1}), Cfg.ACCENT, 1)
+
+
+func _end_defend() -> void:
+	for e in _enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	_enemies.clear()
+
+
+## s5 喷漆：靠近目标车长按 E 2 s，开始即消星。
+func _check_spray(delta: float, st: Dictionary) -> void:
+	var key := str(st.get("target_vehicle", "target"))
+	var sv: Vehicle = _vehicle_map.get(key, null)
+	if not is_instance_valid(sv) or sv.destroyed_flag:
+		fail_mission("vehicle_destroyed")
+		return
+	if player.vehicle != null or Game.input_blocked:
+		_spray_t = 0.0
+		return
+	if player.global_position.distance_to(sv.global_position) > float(st.get("radius", 140.0)):
+		_spray_t = 0.0
+		return
+	if Input.is_action_pressed("interact"):
+		_spray_t += delta
+		if _spray_t >= float(st.get("hold_seconds", 2.0)):
+			_spray_t = 0.0
+			if bool(st.get("clear_wanted", true)):
+				Game.set_wanted(0)
+				Game.say(Loc.t("notify.m03_police_clear"), Cfg.CYAN, 1)
+			if bool(st.get("fade", true)) and hud:
+				hud.flash_fade(0.85)
+			Game.say(Loc.t("notify.m03_sprayed"), Cfg.ACCENT, 1)
+			_advance()
+	else:
+		_spray_t = 0.0
+
+
+## 读档/重试：按检查点重建载具位置、朝向、血量。
+func _restore_checkpoint_vehicles() -> void:
+	if _retry.is_empty():
+		return
+	for k in (_retry.get("vehicles", {}) as Dictionary).keys():
+		if _has_vehicle(str(k)):
+			continue
+		var vd: Dictionary = _retry["vehicles"][k]
+		var pos: Array = vd.get("pos", [0, 0])
+		var v := _spawn_key_vehicle(str(k), str(vd.get("id", "sedan")),
+			Vector2(float(pos[0]), float(pos[1])), float(vd.get("rotation", 0.0)))
+		if is_instance_valid(v):
+			v.global_position = Vector2(float(pos[0]), float(pos[1]))
+			v.rotation = float(vd.get("rotation", 0.0))
+			v.health = float(vd.get("health", v.max_health))
+	var in_key := str(_retry.get("in_vehicle", ""))
+	if in_key != "" and player.vehicle == null:
+		var cv: Vehicle = _vehicle_map.get(in_key, null)
+		if is_instance_valid(cv):
+			cv.request_enter(player)
+			player.global_position = cv.global_position
+
+
 func _spawn_key_vehicle(key: String, id: String, at: Vector2, rot: float) -> Vehicle:
 	var existing: Vehicle = _vehicle_map.get(key, null)
 	if is_instance_valid(existing) and not existing.destroyed_flag:
@@ -566,6 +810,15 @@ func _spawn_key_vehicle(key: String, id: String, at: Vector2, rot: float) -> Veh
 func _has_vehicle(key: String) -> bool:
 	var v: Vehicle = _vehicle_map.get(key, null)
 	return is_instance_valid(v) and not v.destroyed_flag
+
+
+func _vehicle_key_of(v: Vehicle) -> String:
+	if not is_instance_valid(v):
+		return ""
+	for key in _vehicle_map.keys():
+		if _vehicle_map[key] == v:
+			return str(key)
+	return ""
 
 
 func _advance() -> void:
@@ -774,6 +1027,11 @@ func retry_last_checkpoint() -> bool:
 			v.health = float(vd.get("health", v.max_health))
 			v.global_position = Vector2(float(pos2[0]), float(pos2[1]))
 			v.rotation = float(vd.get("rotation", 0.0))
+	var in_key := str(_retry.get("in_vehicle", ""))
+	if in_key != "":
+		var iv: Vehicle = _vehicle_map.get(in_key, null)
+		if is_instance_valid(iv):
+			iv.request_enter(player)
 	_begin_step(true)
 	_retry_ready = not _retry.is_empty()
 	if hud:
@@ -798,6 +1056,7 @@ func _save_checkpoint() -> void:
 		"armor": Game.armor,
 		"wanted": Game.wanted,
 		"vehicles": vehicles,
+		"in_vehicle": _vehicle_key_of(player.vehicle),
 	}
 	_retry_ready = true
 	Game.mission_state["checkpoint"] = _retry

@@ -230,44 +230,151 @@
 		"id": "main_03",
 		"kind": "main",
 		"order": 2,
-		"giver": "poi.cafe",
-		"title": "mission.main_03.title",
-		"brief": "mission.main_03.brief",
+		"giver": "poi.garage",
+		"title": "mission.m03.title",
+		"brief": "mission.m03.summary",
 		"reward": {
-			"money": 1100,
-			"weapon": "smg",
-			"ammo": {
-				"smg": 90
-			}
+			"money": 1200,
+			"armor": 50
 		},
-		"start_wanted": 2,
-		"dialog_start": [
-			"npc.vera|mission.main_03.d1",
-			"npc.player|mission.main_03.d2",
-			"npc.vera|mission.main_03.d3"
-		],
-		"dialog_done": [
-			"npc.vera|mission.main_03.dc1"
-		],
+		"repeatable": false,
+		"auto_start": false,
+		"accept_step": "s1",
+		"revision": 2,
+		"return_poi": "poi.garage",
+		"fail": {
+			"conditions": [
+				"player_dead",
+				"vehicle_destroyed:target",
+				"time_expired",
+				"left_area"
+			]
+		},
 		"steps": [
 			{
+				"id": "s1",
+				"type": "dialogue",
+				"obj": "mission.m03.s1",
+				"tutorial": "dialogue",
+				"dialog": [
+					"npc.mika|dlg.m03.intro.01",
+					"npc.player|dlg.m03.intro.02",
+					"npc.mika|dlg.m03.intro.03",
+					"npc.player|dlg.m03.intro.04",
+					"npc.mika|dlg.m03.intro.05",
+					"npc.mika|dlg.m03.intro.06"
+				]
+			},
+			{
+				"id": "s2",
 				"type": "goto",
-				"target": "poi.pier",
-				"radius": 190,
-				"obj": "mission.main_03.o1",
-				"checkpoint": true
+				"target": "poi.club",
+				"offset": [
+					0,
+					120
+				],
+				"radius": 96,
+				"time_limit": 300,
+				"obj": "mission.m03.s2",
+				"tutorial": "map"
 			},
 			{
-				"type": "kill",
-				"target": "poi.pier",
-				"count": 4,
-				"spawn": "gang",
-				"obj": "mission.main_03.o2"
+				"id": "s3",
+				"type": "carjack",
+				"target": "poi.club",
+				"offset": [
+					0,
+					120
+				],
+				"radius": 180,
+				"spawn_vehicle": {
+					"key": "target",
+					"id": "sports",
+					"exact_spawn": true
+				},
+				"owner": {
+					"faction": "gang",
+					"offset": [
+						-40,
+						0
+					],
+					"armed": true,
+					"mission_npc": true,
+					"robbable": false,
+					"flee_seconds": 0.0
+				},
+				"wanted_on_enter": 2,
+				"require_witness": false,
+				"checkpoint": true,
+				"time_limit": 240,
+				"obj": "mission.m03.s3",
+				"tutorial": "carjack"
 			},
 			{
-				"type": "escape",
-				"obj": "mission.main_03.o3"
+				"id": "s4",
+				"type": "defend",
+				"target": "poi.warehouse",
+				"arrive_radius": 192,
+				"stop_seconds": 1.0,
+				"time_limit": 360,
+				"require_vehicle": "target",
+				"duration": 60.0,
+				"waves": [
+					{
+						"at": 0.0,
+						"count": 3,
+						"type": "gang"
+					},
+					{
+						"at": 20.0,
+						"count": 3,
+						"type": "gang"
+					},
+					{
+						"at": 40.0,
+						"count": 3,
+						"type": "gang"
+					}
+				],
+				"max_alive": 6,
+				"spawn_radius": [
+					360,
+					520
+				],
+				"leash_radius": 280,
+				"leash_grace": 8.0,
+				"checkpoint_on": "arrive",
+				"obj": "mission.m03.s4",
+				"tutorial": "defend"
+			},
+			{
+				"id": "s5",
+				"type": "spray",
+				"target_vehicle": "target",
+				"radius": 140,
+				"hold_seconds": 2.0,
+				"clear_wanted": true,
+				"fade": true,
+				"obj": "mission.m03.s5",
+				"tutorial": "spray"
+			},
+			{
+				"id": "s6",
+				"type": "vehicle_arrive",
+				"target": "poi.garage",
+				"radius": 160,
+				"stop_seconds": 1.5,
+				"time_limit": 360,
+				"require_vehicle": "target",
+				"exit_vehicle": true,
+				"obj": "mission.m03.s6",
+				"tutorial": "vehicle_damage"
 			}
+		],
+		"dialog_done": [
+			"npc.mika|dlg.m03.outro.01",
+			"npc.player|dlg.m03.outro.02",
+			"npc.mika|dlg.m03.outro.03"
 		]
 	},
 	{

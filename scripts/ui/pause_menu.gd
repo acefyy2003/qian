@@ -14,6 +14,7 @@ var main_panel: VBoxContainer
 var panel: PanelContainer
 var settings: SettingsPanel
 var slots: SaveSlotsPanel
+var _slots_dim: ColorRect
 var _title: Label
 var _abandon_btn: Button
 
@@ -78,6 +79,13 @@ func _ready() -> void:
 		panel.visible = true)
 	root.add_child(settings)
 
+	_slots_dim = ColorRect.new()
+	_slots_dim.color = Color(0.01, 0.015, 0.025, 0.62)
+	_slots_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_slots_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slots_dim.visible = false
+	root.add_child(_slots_dim)
+
 	slots = SaveSlotsPanel.new()
 	slots.set_anchors_preset(Control.PRESET_CENTER)
 	slots.offset_left = -380
@@ -87,6 +95,7 @@ func _ready() -> void:
 	slots.visible = false
 	slots.closed.connect(func() -> void:
 		slots.visible = false
+		_slots_dim.visible = false
 		panel.visible = true)
 	slots.slot_selected.connect(_on_slot_selected)
 	root.add_child(slots)
@@ -108,6 +117,7 @@ func open() -> void:
 	visible = true
 	settings.visible = false
 	slots.visible = false
+	_slots_dim.visible = false
 	panel.visible = true
 	Game.push_ui("pause")
 
@@ -127,10 +137,19 @@ func open_settings() -> void:
 func _open_slots(mode: String) -> void:
 	panel.visible = false
 	settings.visible = false
+	_slots_dim.visible = true
 	slots.open(mode)
 
 
+## 供冒烟断言：读档暗底 alpha（面板关闭时为 0）。
+func slots_backdrop_alpha() -> float:
+	if _slots_dim == null or not _slots_dim.visible:
+		return 0.0
+	return _slots_dim.color.a
+
+
 func _on_slot_selected(slot: int, mode: String) -> void:
+	_slots_dim.visible = false
 	if mode == "save":
 		if Game.save_game(slot):
 			Game.say(Loc.t("save.saved_slot", {"slot": Loc.slot_name(slot)}), Cfg.ACCENT)

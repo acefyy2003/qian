@@ -23,6 +23,8 @@ var weapon_id := "pistol"
 var attack_range := 560.0
 var fire_cd := 0.0
 var sprite: AnimatedSprite2D
+var _rim: Sprite2D
+var _night_cfg: Dictionary = {}
 var collision: CollisionShape2D
 
 var _think := 0.0
@@ -65,6 +67,12 @@ func _ready() -> void:
 	sprite.z_index = 1
 	add_child(sprite)
 	sprite.play("idle_down")
+
+	_rim = Sprite2D.new()
+	_rim.z_index = 0
+	_rim.visible = false
+	add_child(_rim)
+	_night_cfg = Data.building_style.get("night", {})
 
 	anchor = global_position
 	target = global_position
@@ -201,6 +209,38 @@ func _animate(_delta: float) -> void:
 	sprite.speed_scale = 1.3 if spd > 120.0 else 1.0
 	if sprite.animation != anim or not sprite.is_playing():
 		sprite.play(anim)
+	_update_rim()
+
+
+func _update_rim() -> void:
+	if _rim == null or sprite == null:
+		return
+	if dead:
+		_rim.visible = false
+		return
+	# 只给玩家附近的角色加轮廓光，远处角色省一次绘制。
+	if global_position.distance_squared_to(Game.player_pos) > 640000.0:
+		_rim.visible = false
+		return
+	var on := clampf((Game.night_factor - 0.45) / 0.10, 0.0, 1.0)
+	var lift := float(_night_cfg.get("actor_lift", 1.16))
+	var base: Color = sprite.modulate
+	sprite.self_modulate = Color(lift, lift, lift, 1.0) if on > 0.01 and base.a > 0.0 else Color.WHITE
+	if on <= 0.01:
+		_rim.visible = false
+		return
+	var sf := sprite.sprite_frames
+	if sf == null or not sf.has_animation(sprite.animation):
+		_rim.visible = false
+		return
+	var frame := clampi(sprite.frame, 0, sf.get_frame_count(sprite.animation) - 1)
+	_rim.texture = sf.get_frame_texture(sprite.animation, frame)
+	_rim.position = sprite.position
+	_rim.scale = Vector2(1.12, 1.12)
+	_rim.visible = true
+	var col: Array = _night_cfg.get("actor_rim_color", [0.55, 0.70, 0.95])
+	_rim.modulate = Color(float(col[0]), float(col[1]), float(col[2]),
+		float(_night_cfg.get("actor_rim_alpha", 0.34)) * on)
 
 
 func _move_toward_point(p: Vector2, speed_mul: float, delta: float) -> void:
@@ -354,6 +394,8 @@ func _gang_ai(delta: float) -> void:
 
 
 func _try_shoot(target_player, delta: float, chance: float) -> void:
+	if Game.arresting or Game.player_dead:
+		return
 	if not can_shoot or fire_cd > 0.0 or target_player.dead:
 		return
 	var wd := Data.weapon(weapon_id)
@@ -412,6 +454,8 @@ func _die(source = null) -> void:
 	dead = true
 	collision.set_deferred("disabled", true)
 	remove_from_group("peds")
+	if _rim:
+		_rim.visible = false
 	sprite.play("idle_down")
 	sprite.pause()
 	sprite.rotation += PI * 0.5

@@ -1,0 +1,57 @@
+# Blacktide v0.1.3 冒烟与平台证据矩阵
+
+生成日期：2026-12-18
+工程：Godot 4.7.2 stable / GDScript / Compatibility
+分支：`feat/v0.1.3`
+
+## 1. 自动冒烟（55 项）
+
+| 档位 | requested | actual | 结果 | 日志 | 截图 |
+| --- | --- | --- | --- | --- | --- |
+| 1280×720 | 1280×720 | 1280×720 | 55/55 PASS，failures=0 | `build/smoke-v0.1.3.log` | `build/shots-v0.1.3/1280x720/`（42 张） |
+| 1920×1080 | 1920×1080 | 1920×1080 | 55/55 PASS，failures=0 | `build/smoke-1080p.log` | `build/shots-v0.1.3/1920x1080/`（42 张） |
+| 2560×1440 | 2560×1440 | 2560×1440 | 55/55 PASS，failures=0 | `build/smoke-1440p.log` | `build/shots-v0.1.3/2560x1440/`（42 张） |
+
+- 三档 `actual == requested`，无 `SCRIPT ERROR`。
+- 1080p 连续跑两次均 55/55（稳定性复验）。
+- 旧 47 项断言与通过条件未改写；新增 8 项：
+  `notify_before_hud_setup`、`death_fail_no_overlap`、`arrest_invulnerable`、
+  `marker_i18n_paused`、`wanted_star_backplate`、`save_panel_opaque`、
+  `ambulance_bus_visual`、`m03_full_playthrough`。
+- 截图 42 张：旧 29 张编号/顺序不变，新增 29~41 共 13 张。
+- 夜间对照：`build/night-v0.1.3/1920x1080/00_night_2330.png`（23:30，角色轮廓光 + 地面提亮 + 亮窗）。
+
+## 2. 帧率采样（软件渲染 llvmpipe，100 次 × 0.1 s）
+
+| 档位 | 中位 FPS | p1 | 区间 |
+| --- | --- | --- | --- |
+| 1280×720 | 32 | 30 | 30–37 |
+| 1920×1080 | 19 | 17 | 17–20 |
+| 2560×1440 | 12 | 11 | 11–13 |
+
+说明：本环境无 GPU，Godot 走 llvmpipe 软件光栅；同一机器负载波动时 720p 中位曾出现 23–32 的区间。
+该数据只用于“无 GPU 条件下的回归参考”，**不能替代 GPU 性能结论**。
+
+## 3. 平台结论
+
+| 平台 / 项 | 结论 | 证据 / 缺失 |
+| --- | --- | --- |
+| Linux x86_64 原生 | **通过** | 三档 `actual==requested`、55/55；导出包 `build/linux/Blacktide.x86_64` 实机启动无脚本错误 |
+| 1920×1080 | **通过** | 见上表 |
+| 2560×1440 | **通过**（自定义 xrandr 模式 `2560x1440_60`） | 见上表 |
+| Windows 实机 | **BLOCKED** | 已导出 `build/windows/Blacktide.exe`，但本沙箱无 Windows 实机/VM/云桌面，无法双击验证；不以“zip 结构完整”代替通过 |
+| GPU 性能 | **BLOCKED** | 本环境无 GPU，仅 llvmpipe；无 1080p/1440p 显卡帧率与显存数据 |
+| 音频 25 项 | **BLOCKED** | 本环境音频设备打开失败并回退 dummy 驱动（日志 `ERR_CANT_OPEN`），无法听测；不以“dummy 不报错”代替通过 |
+
+解除 BLOCKED 所需条件：
+
+1. Windows：任意 Windows 10/11 x86_64 实机或 VM，运行 `Blacktide.exe`，确认主菜单、新游戏、存档、退出四项。
+2. GPU：带 OpenGL 3.3 的显卡机器，按 1080p / 1440p 各采样 ≥60 s，记录中位与 p1。
+3. 音频：有真实输出设备的机器，按 25 项听测表逐项打勾（开枪、换弹、脚步、撞击、爆炸、警笛、UI、音乐切换等）。
+
+## 4. 数据与本地化
+
+- 中英各 **743** 键，键集合一致（`data/i18n/zh.json` / `en.json`）。
+- M03 新键 `mission.m03.*` / `dlg.m03.*` / `notify.m03_*` / `tutorial.defend|spray` / `death.sub_mission` / `mission.retry_resumed` / `mission.failed.left_area`。
+- 旧 `mission.main_03.*` 9 键保留，旧档标题仍可读。
+- 存档 `save_version=2` 未升级；`main_03` 使用 `revision: 2` 迁移，旧完成档修正 `main_index>=3`。

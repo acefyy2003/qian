@@ -1,11 +1,23 @@
 {
-  "enabled_districts": ["residential", "docks"],
+  "enabled_districts": ["oldtown", "residential", "downtown", "neon", "docks"],
   "apply_to_poi": true,
   "fallback_procedural": true,
   "facade_height_tiles": 1,
   "roof_detail_density": 0.12,
   "max_roof_details": 6,
   "night_window_threshold": 0.45,
+  "night": {
+    "actor_lift": 1.16,
+    "actor_rim_alpha": 0.34,
+    "actor_rim_color": [0.55, 0.70, 0.95],
+    "ground_lift_road": 1.08,
+    "ground_lift_sidewalk": 1.05,
+    "ground_lift_vegetation": 1.04,
+    "lamp_pool_alpha": 0.18,
+    "max_mean_luminance_gain": 0.08,
+    "min_actor_ground_contrast": 1.25,
+    "min_vegetation_road_contrast": 1.10
+  },
   "shadow": {
     "day_alpha": 0.26,
     "night_alpha": 0.08,

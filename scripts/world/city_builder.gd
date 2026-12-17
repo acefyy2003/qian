@@ -71,6 +71,19 @@ func _process(_delta: float) -> void:
 		for node in _buildings:
 			if is_instance_valid(node):
 				node.set_night_factor(nf)
+		_apply_ground_lift(nf)
+
+
+## 夜间地面分层提亮：路面/人行道/植被统一按加权值轻微提亮，屋顶与立面不参与。
+func _apply_ground_lift(nf: float) -> void:
+	if ground == null:
+		return
+	var night_cfg: Dictionary = Data.building_style.get("night", {})
+	var road := float(night_cfg.get("ground_lift_road", 1.08))
+	var sidewalk := float(night_cfg.get("ground_lift_sidewalk", 1.05))
+	var veg := float(night_cfg.get("ground_lift_vegetation", 1.04))
+	var lift := lerpf(1.0, (road * 2.0 + sidewalk * 2.0 + veg) / 5.0, clampf(nf, 0.0, 1.0))
+	ground.modulate = Color(lift, lift, lift, 1.0)
 
 
 func build(c: CityData, follow: Node2D, ysort_parent: Node2D) -> void:

@@ -13,6 +13,7 @@ var buttons: VBoxContainer
 var settings: SettingsPanel
 var credits: PanelContainer
 var slots: SaveSlotsPanel
+var _slots_dim: ColorRect
 var _t := 0.0
 var _save_label: Label
 var _continue_btn: Button
@@ -101,6 +102,13 @@ func _ready() -> void:
 		_refresh_save_info())
 	root.add_child(_lang_btn)
 
+	_slots_dim = ColorRect.new()
+	_slots_dim.color = Color(0.01, 0.015, 0.025, 0.62)
+	_slots_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_slots_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slots_dim.visible = false
+	root.add_child(_slots_dim)
+
 	settings = SettingsPanel.new()
 	settings.set_anchors_preset(Control.PRESET_CENTER)
 	settings.offset_left = -320
@@ -118,8 +126,11 @@ func _ready() -> void:
 	slots.offset_top = -320
 	slots.offset_bottom = 320
 	slots.visible = false
-	slots.closed.connect(func() -> void: slots.visible = false)
+	slots.closed.connect(func() -> void:
+		slots.visible = false
+		_slots_dim.visible = false)
 	slots.slot_selected.connect(func(slot: int, mode: String) -> void:
+		_slots_dim.visible = false
 		if mode == "recover":
 			if Game.restore_from_backup(slot):
 				Game.say(Loc.t("save.recovered"), Cfg.ACCENT)
@@ -174,7 +185,15 @@ func _open_slots() -> void:
 	Audio.sfx("ui_click", -6.0)
 	settings.visible = false
 	credits.visible = false
+	_slots_dim.visible = true
 	slots.open("load")
+
+
+## 供冒烟断言：读档暗底 alpha（面板关闭时为 0）。
+func slots_backdrop_alpha() -> float:
+	if _slots_dim == null or not _slots_dim.visible:
+		return 0.0
+	return _slots_dim.color.a
 
 
 func _build_credits() -> PanelContainer:

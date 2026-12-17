@@ -6,11 +6,24 @@ var color := Color(0.98, 0.78, 0.3)
 var active := true
 var _t := 0.0
 var label_key := ""
+var _lang := "zh"
 
 
 func _ready() -> void:
 	z_index = 5
 	set_process(true)
+	_lang = Loc.lang
+	Loc.language_changed.connect(_on_language_changed)
+
+
+## 暂停/商店中切语言也立即重绘文本（QA-1204）；脉冲动画仍随暂停停止。
+func _on_language_changed(lang: String) -> void:
+	_lang = lang
+	queue_redraw()
+
+
+func debug_label() -> String:
+	return Loc.t(label_key) if label_key != "" else ""
 
 
 func set_target(pos: Vector2, key: String = "") -> void:

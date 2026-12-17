@@ -35,6 +35,8 @@ var _auto_t := 0.0
 
 func _ready() -> void:
 	randomize()
+	# 新场景开始即断开旧 HUD 通知，保证载入期间的通知进入队列（QA-1203）。
+	Game.reset_notify_listener()
 	Game.loading = true
 	city = CityData.build(Data.city)
 
@@ -129,6 +131,8 @@ func _ready() -> void:
 		Game.welcome_shown = true
 		Game.say(Loc.t("notify.welcome"), Cfg.ACCENT)
 	Game.loading = false
+	if missions.has_revision_notice():
+		get_tree().create_timer(0.55).timeout.connect(missions.emit_revision_notice)
 	if Game.protection_t <= 0.0:
 		Game.start_protection(float(Data.crime_val("protection", "after_load", 3.0)))
 
@@ -350,6 +354,14 @@ func _on_surrender() -> void:
 func _begin_arrest() -> void:
 	if _arresting or player.dead:
 		return
+	if "--smoke" in OS.get_cmdline_user_args() or "--smoke" in OS.get_cmdline_args():
+		var near := 99999.0
+		for p in get_tree().get_nodes_in_group("faction_cop"):
+			if is_instance_valid(p) and not (p as Pedestrian).dead:
+				near = minf(near, p.global_position.distance_to(player.global_position))
+		print("[ARREST] wanted=%d in_car=%s step=%d nearest_cop=%.0f pos=%s" % [
+			Game.wanted, player.vehicle != null, missions.step_index if missions else -1,
+			near, str(player.global_position.round())])
 	_arresting = true
 	Game.arresting = true
 	player.velocity = Vector2.ZERO
@@ -420,21 +432,31 @@ func _on_player_died() -> void:
 	_dead = true
 	_death_t = 3.2
 	Game.player_dead = true
+	# 死亡 > 被捕：取消被捕演出，不罚款、不释放、不显示被捕面板。
+	if _arresting:
+		_arresting = false
+		Game.arresting = false
+		hud.hide_arrest()
+	hud.show_death()
 	missions.on_player_death()
 	Audio.music("", 0.6)
-	hud.show_death()
 	if pause_menu.visible:
 		pause_menu.close()
 
 
 func _respawn() -> void:
 	_dead = false
-	hud.hide_death()
 	if missions.has_retry():
+		# 有检查点：清掉挂起的失败面板，直接回检查点。
+		hud.clear_pending_failure()
+		hud.hide_death(false)
 		missions.retry_last_checkpoint()
 		Game.player_dead = false
+		Game.say(Loc.t("mission.retry_resumed"), Cfg.ACCENT, 1)
 		Audio.music("city", 1.5)
 		return
+	# 无检查点：医院复活后再显示持久失败面板。
+	hud.hide_death(true)
 	var penalty := int(Game.money * 0.1)
 	Game.add_money(-penalty, false)
 	Game.respawn()

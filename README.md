@@ -5,7 +5,47 @@
 原创城市、角色、任务、武器、载具、音乐与音效；不使用任何既有作品的名称、角色、剧情、音乐或素材。
 设计文档见 [`docs/design/`](docs/design/)（01~10 号文档与 data-examples）。
 
-当前版本：**v0.1.2**（第三轮迭代：V111 遗留修复 + 世界标签 i18n + 美术 Phase 2A + M02 重做 + 47 项冒烟）。
+当前版本：**v0.1.3**（第四轮迭代：QA-1201/1202/1203 + 三项 P3 + 美术 Phase 2A 收尾 + M03 重做 + 55 项冒烟）。
+
+---
+
+## 0. v0.1.3 本轮新增
+
+### 状态优先级与伤害门控（QA-1201/1202/1203）
+
+- **通知队列**：`Game.say()` 在 HUD 连接前先入队，HUD `setup()` 后按优先级 drain；同一文本 1.0 s 内去重；`Game.notify_history` 保留最近 20 条供断言。旧档迁移提示改为 `MissionManager` 只记录、由 `game.gd` 在 HUD 就绪且载入结束后延迟 0.55 s 发出一次，不再被读档遮罩吞掉。
+- **死亡 / 失败互斥**：优先级固定为 死亡 > 被捕 > 任务失败 > 普通模态。死亡当帧先显示死亡遮罩并把失败参数挂起到 `_pending_failure`；0~3.2 s 只显示 `YOU ARE DOWN` 与倒计时（任务中且存在检查点时显示 `death.sub_mission`），并隐藏任务目标；3.2 s 后有检查点直接重试并提示 `mission.retry_resumed`，无检查点先医院复活再显示持久失败面板。死亡会取消进行中的被捕，不罚款、不释放。
+- **被捕免伤**：新增统一 `Game.is_invulnerable()`（保护期 / 被捕 / 载入 / 已死亡）；`Game.damage_player()` 与 `Player.take_damage()` 全部走同一判断，子弹、近战、爆炸、车辆撞击、脚本伤害都不再打断 2.6 s 被捕演出；被捕期间警察停火；3 星仍拒捕。
+
+### 三项 P3
+
+- **QA-1204 暂停态标记 i18n**：`MissionMarker` 连接 `Loc.language_changed`，`_draw()` 实时取词，商店/暂停/设置中切语言即时刷新，不重建世界、不丢目标。
+- **QA-1205 空星底板**：通缉星增加 300×56 半透明暗底与描边，空星加深色圆底、alpha 0.65；与金钱/时间/小地图矩形不重叠，草地/红立面/夜景均可读。
+- **QA-1206 读档面板**：主菜单与暂停的读档槽增加全屏暗底（alpha 0.62），槽面板改为 0.96 不透明深底 + 2 px 边框，LOGO 不再穿透。
+
+### 美术 Phase 2A 收尾
+
+- **五区普通建筑全部 tile 化**：`data/building_style.json` 启用 `oldtown / residential / downtown / neon / docks`；缺图仍回退程序绘制。
+- **夜间对比**：新增 `night` 配置（角色提亮 1.16、1.12 倍冷色轮廓光、路面/人行道/植被分层 1.08/1.05/1.04 地面提亮、亮窗阈值 0.45、最大平均亮度增益 0.08）；轮廓光只对玩家 800 px 内角色生效，远处不增加绘制。
+- **救护/巴士定点证据**：冒烟在主干道确定性生成救护车与巴士并截图；调试对象不写入存档、不进入 `traffic` 配额，正常权重仍为 3/2。
+
+### M03「洗车生意」重做
+
+- `main_03` 改为 **6 阶段**：涡轮工坊接取（米卡）→ 霓虹夜店后巷 → 抢下赤蛇帮夜莺 GT（入场无条件 +2 星）→ 7 号仓库到达并停稳 1 s 保存检查点 → 60 s / 3 波防守（每波 3 人、同屏上限 6）→ 长按 E 2 s 喷漆消星 → 送回工坊。
+- 2 个检查点（s3 进入、s4 到达）、失败原因新增 `left_area`（离开目标车 280 px 连续 8 s）；奖励 **$1,200 + 护甲 50**，`main_index` 2→3，解锁 M04。
+- `revision=2` 迁移：旧进行中 M03 清空并提示重接；旧完成档修正 `main_index>=3`；旧 `mission.main_03.*` 词条保留。
+- 读档/重试新增“按检查点恢复目标车位置、朝向、血量与乘员状态”。
+
+### 冒烟与本地化
+
+- 冒烟 **47 → 55**：新增 `notify_before_hud_setup`、`death_fail_no_overlap`、`arrest_invulnerable`、`marker_i18n_paused`、`wanted_star_backplate`、`save_panel_opaque`、`ambulance_bus_visual`、`m03_full_playthrough`；旧 47 项断言未改写。
+- 截图 **29 → 42 张/档**（新增 29~41：迁移提示、死亡、复活失败、被捕免伤、暂停态标记、空星、读档面板、救护巴士、M03 开始/防守/完成、码头 tile、空槽）。
+- 中英各 **743** 键，键集合一致；新增 M03 对话/目标/通知、`tutorial.defend|spray`、`death.sub_mission`、`mission.retry_resumed`、`mission.failed.left_area`。
+
+### 平台结论（详见 `docs/qa/v0.1.3/platform-verification.md`）
+
+- Linux 三档原生：**通过**，三档 `actual == requested`、55/55。
+- Windows 实机：**BLOCKED**（无 Windows 环境）；GPU 性能：**BLOCKED**（仅 llvmpipe）；音频 25 项：**BLOCKED**（无真实音频设备，回退 dummy）。
 
 ---
 
@@ -62,7 +102,7 @@ cd build/linux
 
 ## 3. 版本完成范围
 
-### v0.1.2 本轮新增
+### v0.1.2 完成范围（保留）
 
 - **V111-01 存档摘要 i18n**：新增 `Loc.save_mission_title(meta)`，主菜单“继续游戏”、读档/存档 4 张卡片、安全屋存档全部按 `mission_title_key` 当前语言重译；旧键 `mission.main_01/02.title` 自动映射到 `mission.m01/m02.title`；旧档无 key 时回退已存文本；已打开面板在切语言时即时重建。
 - **V111-04 损坏槽四态**：`Game.save_probe(slot)` 返回 `missing / valid / recovered / corrupt`；主档损坏但 `.bak` 有效时显示“可从备份恢复”、按钮变“恢复”，恢复成功后原子提升 `.bak`；主档与备份都坏显示“无法恢复”，Load 禁用、Delete 二次确认；解析失败日志每槽位每会话只记一次，不再刷屏。
@@ -124,14 +164,14 @@ scripts/
   actors/                     # player、vehicle、traffic_car、police_car、pedestrian、gun_visual、actor_frames
   combat/                     # combat、effects、pickup、grenade
   ui/                         # hud、main_menu、pause_menu、settings_panel、save_slots_panel
-  test/smoke_runner.gd        # 37 项自动冒烟
+  test/smoke_runner.gd        # 55 项自动冒烟
 data/
   city.json                   # 城市尺寸 / 道路 / 分区 / 配色 / 公园 / POI
   crime.json                  # 抢劫 / 被捕 / 保护期参数
   weapons.json                # 7 种武器（4 枪 + 2 近战 + 1 投掷）
   vehicles.json               # 9 种街面载具 + 救护 / 巴士数据
   shops.json                  # 商店库存
-  missions.json               # 主线 / 支线 / 随机事件（M01 8 阶段）
+  missions.json               # 主线 / 支线 / 随机事件（M01 8 阶段、M02 5 阶段、M03 6 阶段）
   i18n/zh.json, en.json       # 中英词条（键集合一致）
 assets/
   art/                        # 旧版占位素材（保留回退）
@@ -156,49 +196,52 @@ build/                        # 导出产物（已 gitignore）
 
 ## 6. 测试与验证
 
-工程内置 47 项自动冒烟，在原 37 项（启动 / 移动 / 商店 / 上下车 / 驾驶 / 任务自动开始 / 抢劫 / 冻结 / 嵌套模态 / i18n / 硬编码文本 / 存档 / 迁移 / 载具落点 / 检查点 / 死亡 / 放弃 / 被捕 / 近战手雷 / M01 全流程）基础上新增：存档摘要 i18n、任务中被捕失败、损坏槽四态与备份恢复、世界标签 i18n、任意 UI 下 F11、欢迎提示只出现一次、失败指引持久化、救护/巴士交通、90° 视觉吸附、M02 五阶段全流程。
+工程内置 55 项自动冒烟，在原 47 项（启动 / 移动 / 商店 / 上下车 / 驾驶 / 任务自动开始 / 抢劫 / 冻结 / 嵌套模态 / i18n / 硬编码文本 / 存档 / 迁移 / 载具落点 / 检查点 / 死亡 / 放弃 / 被捕 / 近战手雷 / M01 / M02 全流程等）基础上新增：HUD 连接前通知队列与迁移提示、死亡/失败互斥、被捕免伤、暂停态任务标记 i18n、空星底板、读档面板暗底、救护/巴士定点截图、M03 六阶段全流程。
 
 ```bash
 ./Godot_v4.7.2-stable_linux.x86_64 --path . --resolution 1280x720 -- --smoke
 # 环境变量 SMOKE_SIZE=1920x1080 可强制窗口尺寸并输出 [RES] requested/actual
-# 日志 build/smoke-v0.1.2.log、build/smoke-1080p.log、build/smoke-1440p.log
-# 截图 build/shots-v0.1.2/<分辨率>/*.png（每档 29 张）
-# 夜间对照 build/night-v0.1.2/1920x1080/00_night_2330.png
+# SMOKE_NIGHT=1 生成夜间对照；SMOKE_FPS=1 采样帧率；SMOKE_SHOTS=1 只出 UI 截图
+# 日志 build/smoke-v0.1.3.log、build/smoke-1080p.log、build/smoke-1440p.log
+# 截图 build/shots-v0.1.3/<分辨率>/*.png（每档 42 张）
+# 夜间对照 build/night-v0.1.3/1920x1080/00_night_2330.png
 ```
 
-结果：**47 / 47 PASS**，三档分辨率均 `actual == requested`：
+结果：**55 / 55 PASS**，三档分辨率均 `actual == requested`：
 
 | 档位 | requested | actual | 结果 |
 | --- | --- | --- | --- |
-| 720p | 1280×720 | 1280×720 | 47/47 PASS |
-| 1080p | 1920×1080 | 1920×1080 | 47/47 PASS |
-| 1440p | 2560×1440 | 2560×1440 | 47/47 PASS |
+| 720p | 1280×720 | 1280×720 | 55/55 PASS |
+| 1080p | 1920×1080 | 1920×1080 | 55/55 PASS（连跑两次） |
+| 1440p | 2560×1440 | 2560×1440 | 55/55 PASS |
 
-性能：1280×720 软件渲染 65 秒采样，FPS 中位 35、均值 35.4、区间 32–42（HUD 绘制限流 45 Hz 后达标 ≥33）。
+性能（llvmpipe 软件渲染，100 次 × 0.1 s 采样）：720p 中位 32（30–37）、1080p 中位 19（17–20）、1440p 中位 12（11–13）。本环境无 GPU，以上仅作回归参考，显卡性能结论记为 BLOCKED。
 
 ---
 
 ## 7. 已知问题与剩余项
 
 1. **车辆贴图仍为单张俯视**：本轮已做 90° 视觉吸附（物理连续、视觉离散），但套件没有 8 向车辆贴图；车辆斜向行驶时贴图保持最近 90° 朝向。
-2. **普通建筑 tile 化只覆盖 `residential` / `docks` 两个分区**：`oldtown`、`downtown`、`neon` 的普通建筑仍为程序绘制（POI 全部已 tile 化）；不做东/西/北立面、多层屋顶与室内。
-3. **van / SUV / 帮派车仍用旧占位图**；救护车与巴士已进入交通，但没有救护/公交任务、站点或上下客逻辑。
-4. **M03+ 与 S03+ 未展开**：本轮完成 M01、M02、S01、S02、R02 样板，其余任务保留占位数据。
-5. **夜间亮窗**：只在跨越 0.45 阈值时替换南立面窗 cell；POI 招牌带占立面下沿大部分高度，亮窗更多出现在普通建筑立面。
+2. **普通建筑 tile 化已覆盖五个分区，但没有东/西/北立面、多层屋顶与室内**：`oldtown / residential / downtown / neon / docks` 普通建筑与 15 个 POI 均为“屋顶 tile + 南立面 tile”；缺图时回退程序绘制。
+3. **van / SUV / 帮派车仍用旧占位图**；救护车与巴士已进入交通并有定点截图，但没有救护/公交任务、站点或上下客逻辑。
+4. **M04+ 与 S03+ 未展开**：本轮完成 M01、M02、M03、S01、S02、R02 样板；M04 可接但仍是占位数据，S03 拖车、室内、5 星战术、商店抢劫按要求延后。
+5. **夜间亮窗**：只在跨越 0.45 阈值时替换南立面窗 cell；POI 招牌占立面下沿大部分高度，亮窗更多出现在普通建筑立面。
 6. **中文字体子集**：新增文案已逐字检查；后续若再加大段文本需重新子集化。
 7. **Web 版**：可导出，但当前 VNC 自带 Chrome 缺 WebGL2，无法在本环境预览。
-8. **平台验证结论**：
-   - Linux：已在本环境实机运行，三档分辨率 `actual == requested`，47/47 PASS。
+8. **平台验证结论**（详见 `docs/qa/v0.1.3/platform-verification.md`）：
+   - Linux：已在本环境实机运行，三档分辨率 `actual == requested`，55/55 PASS。
    - Windows：已导出 `.exe`，但当前沙箱无法运行 Windows 实机，**Windows 启动验证记为 BLOCKED**，不得视为已通过。
-   - 音频：本环境音频驱动全部失败并回退 dummy 驱动，**真实音频设备下的 25 项听感验证记为 BLOCKED**；代码路径与音效键已修复（`ui_click` / `throw`）。
-9. **每档截图 29 张**：高于计划的 26 张（新增用例截图），命名与分辨率目录一致；历史 v0.1.1 截图未清洗（V111-12 为 P2）。
+   - GPU 性能：本环境无 GPU，只有 llvmpipe（720p 中位 32、1080p 19、1440p 12），**显卡帧率与显存结论记为 BLOCKED**。
+   - 音频：本环境音频驱动全部失败并回退 dummy 驱动，**真实音频设备下的 25 项听感验证记为 BLOCKED**。
+9. **每档截图 42 张**：高于计划的 38 张（新增用例截图），命名与分辨率目录一致；历史各版截图未清洗。
 
 ---
 
 ## 8. 版本
 
+- v0.1.3 · 2026-12-18 · QA-1201/1202/1203 + 三项 P3 + 美术 Phase 2A 收尾 + M03 重做 + 冒烟 55
 - v0.1.2 · 2026-12-18 · V111 遗留修复 + 世界标签 i18n + 美术 Phase 2A + M02 重做 + 冒烟 47
 - v0.1.1 · 2026-12-18 · P0 修复 + 美术 Phase 1 + 内容样板
 - v0.1.0 · 2026-12-18 · 首轮可玩构建
 - 引擎：Godot 4.7.2 stable（`ed1daf0bf`）
-- 分支：`feat/v0.1.2`（不直接提交 main）
+- 分支：`feat/v0.1.3`（不直接提交 main）

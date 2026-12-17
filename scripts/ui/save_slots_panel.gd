@@ -17,6 +17,17 @@ var _confirm_delete := -1
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(760, 640)
+	# 不透明深底，避免主菜单 LOGO 穿透槽位文字（QA-1206）。
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.06, 0.085, 0.96)
+	sb.border_color = Color(0.32, 0.36, 0.44, 1.0)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	add_child(v)
@@ -52,6 +63,14 @@ func open(m: String) -> void:
 	_confirm_delete = -1
 	visible = true
 	rebuild()
+
+
+## 供冒烟断言：面板底不透明度。
+func panel_alpha() -> float:
+	var sb := get_theme_stylebox("panel")
+	if sb is StyleBoxFlat:
+		return (sb as StyleBoxFlat).bg_color.a
+	return 1.0
 
 
 func rebuild() -> void:

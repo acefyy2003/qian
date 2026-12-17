@@ -19,6 +19,8 @@ const PLAYER_FRAMES := "res://assets/art/kit/characters/chr_player.png"
 
 var camera: Camera2D
 var sprite: AnimatedSprite2D
+var _rim: Sprite2D
+var _night_cfg: Dictionary = {}
 var gun: GunVisual
 var collision: CollisionShape2D
 var aim_dir := Vector2.UP
@@ -57,6 +59,13 @@ func _ready() -> void:
 	sprite.z_index = 1
 	add_child(sprite)
 	sprite.play("idle_down")
+
+	# 夜间轮廓光：略放大的同帧剪影，只露出 1~2 px 冷色边缘。
+	_rim = Sprite2D.new()
+	_rim.z_index = 0
+	_rim.visible = false
+	add_child(_rim)
+	_night_cfg = Data.building_style.get("night", {})
 
 	gun = GunVisual.new()
 	gun.position = Vector2(0, 0)
@@ -106,6 +115,7 @@ func _on_health_changed(health: float, _armor: float) -> void:
 
 func _process(delta: float) -> void:
 	shake = maxf(0.0, shake - delta * 30.0)
+	_update_rim()
 	if camera:
 		if shake > 0.2:
 			camera.offset = Vector2(randf_range(-shake, shake), randf_range(-shake, shake))
@@ -159,6 +169,33 @@ func _physics_process(delta: float) -> void:
 	_aim_at_mouse()
 	_update_anim(delta)
 	_handle_common_input()
+
+
+func _update_rim() -> void:
+	if _rim == null or sprite == null:
+		return
+	if dead or not sprite.visible:
+		_rim.visible = false
+		return
+	var nf := Game.night_factor
+	var on := clampf((nf - 0.45) / 0.10, 0.0, 1.0)
+	var lift := float(_night_cfg.get("actor_lift", 1.16))
+	sprite.self_modulate = Color(lift, lift, lift, 1.0) if on > 0.01 else Color.WHITE
+	if on <= 0.01:
+		_rim.visible = false
+		return
+	var sf := sprite.sprite_frames
+	if sf == null or not sf.has_animation(sprite.animation):
+		_rim.visible = false
+		return
+	var frame := clampi(sprite.frame, 0, sf.get_frame_count(sprite.animation) - 1)
+	_rim.texture = sf.get_frame_texture(sprite.animation, frame)
+	_rim.position = sprite.position
+	_rim.scale = Vector2(1.12, 1.12)
+	_rim.visible = true
+	var col: Array = _night_cfg.get("actor_rim_color", [0.55, 0.70, 0.95])
+	_rim.modulate = Color(float(col[0]), float(col[1]), float(col[2]),
+		float(_night_cfg.get("actor_rim_alpha", 0.34)) * on)
 
 
 func _dir_from_vec(v: Vector2, fallback: String = "down") -> String:
@@ -427,7 +464,7 @@ func exit_vehicle(v: Vehicle, exit_pos: Vector2) -> void:
 
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _source = null) -> void:
-	if dead or amount <= 0.0 or Game.is_protected():
+	if dead or amount <= 0.0 or Game.is_invulnerable():
 		return
 	Game.damage_player(amount)
 	damaged.emit(amount)

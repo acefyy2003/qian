@@ -11,7 +11,7 @@ signal player_died
 signal ui_changed(kind: String, open: int)
 
 const SAVE_VERSION := 2
-const GAME_VERSION := "0.1.2"
+const GAME_VERSION := "0.1.3"
 const DEFAULT_START_POS := Vector2(1968, 5344)
 const MAX_SLOT := 3
 
@@ -54,6 +54,12 @@ var _checkpoint_provider: Callable = Callable()
 var _pending_vehicle: Dictionary = {}
 var _pending_checkpoint: Dictionary = {}
 var _parse_logged: Dictionary = {}
+
+# 通知队列：HUD 连接前发出的提示不丢，连接后按优先级 drain（QA-1203）。
+var notify_history: Array = []
+var _pending_notifies: Array = []
+var _notify_ready := false
+var _notify_dedup: Dictionary = {}
 
 
 var input_blocked: bool:
@@ -112,6 +118,8 @@ func reset_new_game() -> void:
 	_pending_vehicle = {}
 	_pending_checkpoint = {}
 	welcome_shown = false
+	_pending_notifies = []
+	_notify_dedup = {}
 
 
 func new_game_start() -> void:
@@ -179,7 +187,7 @@ func can_afford(price: int) -> bool:
 
 # ------------------------------------------------------------------ 生命 / 护甲
 func damage_player(amount: float) -> void:
-	if amount <= 0.0 or protection_t > 0.0:
+	if amount <= 0.0 or is_invulnerable():
 		return
 	if armor > 0.0:
 		var absorbed := minf(armor, amount * 0.7)
@@ -218,6 +226,11 @@ func start_protection(seconds: float = 3.0) -> void:
 
 func is_protected() -> bool:
 	return protection_t > 0.0
+
+
+## 统一免伤判断：保护期、被捕演出、载入、已死亡四者任一为真。
+func is_invulnerable() -> bool:
+	return protection_t > 0.0 or arresting or loading or player_dead
 
 
 # ------------------------------------------------------------------ 通缉
@@ -369,8 +382,51 @@ func _emit_ammo() -> void:
 
 
 # ------------------------------------------------------------------ 通知
-func say(text: String, color: Color = Cfg.TEXT) -> void:
-	notify.emit(text, color)
+## 入队/直发统一入口：HUD 未就绪时先排队，避免迁移提示等早期通知被信号丢弃。
+func say(text: String, color: Color = Cfg.TEXT, priority: int = 0) -> void:
+	if text == "":
+		return
+	var now := Time.get_ticks_msec()
+	if _notify_dedup.has(text) and now - int(_notify_dedup[text]) < 1000:
+		return
+	_notify_dedup[text] = now
+	notify_history.append({"text": text, "time": now / 1000.0, "priority": priority})
+	if notify_history.size() > 20:
+		notify_history.pop_front()
+	if _notify_ready:
+		notify.emit(text, color)
+		return
+	_pending_notifies.append({"text": text, "color": color, "priority": priority})
+	while _pending_notifies.size() > 20:
+		var drop := 0
+		for i in _pending_notifies.size():
+			if int(_pending_notifies[i]["priority"]) <= int(_pending_notifies[drop]["priority"]):
+				drop = i
+		if int(_pending_notifies[drop]["priority"]) > 0:
+			break
+		_pending_notifies.remove_at(drop)
+
+
+## HUD 连接后调用：把排队中的通知按顺序补发。
+func flush_notify_queue() -> void:
+	_notify_ready = true
+	var queued := _pending_notifies
+	_pending_notifies = []
+	for n in queued:
+		notify.emit(str(n["text"]), n["color"])
+
+
+func notify_count(text: String) -> int:
+	var n := 0
+	for e in notify_history:
+		if str(e.get("text", "")) == text:
+			n += 1
+	return n
+
+
+## 场景切换：旧 HUD 已释放，后续通知重新排队等待新 HUD。
+func reset_notify_listener() -> void:
+	_notify_ready = false
 
 
 # ------------------------------------------------------------------ 存档 v2
@@ -762,6 +818,10 @@ func latest_save_slot() -> int:
 
 ## 任务结构版本迁移：旧结构 active 任务清空回可接取，已完成/奖励不回滚。
 func _migrate_mission_revision() -> void:
+	var completed: Array = mission_state.get("completed", [])
+	# 旧 M03 已完成但主线索引落后：修正索引保证 M04 可接，不重复发奖励。
+	if completed.has("main_03") and int(mission_state.get("main_index", 0)) < 3:
+		mission_state["main_index"] = 3
 	var active := str(mission_state.get("active", ""))
 	if active == "":
 		return
