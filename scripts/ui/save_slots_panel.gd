@@ -1,9 +1,11 @@
 class_name SaveSlotsPanel
 extends PanelContainer
-## 存档槽面板：自动存档 + 3 个手动槽；读取/保存两种模式，覆盖二次确认。
+## 存档槽面板：自动存档 + 3 个手动槽；四态（空/正常/可恢复/损坏）+ 读取/保存/恢复/删除二次确认。
 
 signal slot_selected(slot: int, mode: String)
 signal closed
+
+const MODE_RECOVER := "recover"
 
 var mode := "load"
 var _list: VBoxContainer
@@ -39,6 +41,9 @@ func _ready() -> void:
 	close.pressed.connect(func() -> void: closed.emit())
 	v.add_child(close)
 	visible = false
+	Loc.language_changed.connect(func(_l: String) -> void:
+		if visible:
+			rebuild())
 
 
 func open(m: String) -> void:
@@ -75,65 +80,77 @@ func _card(slot: int) -> PanelContainer:
 	name_lbl.add_theme_color_override("font_color", Cfg.ACCENT)
 	name_lbl.custom_minimum_size = Vector2(220, 0)
 	head.add_child(name_lbl)
-	var info := Game.save_info(slot)
-	var corrupt := Game.is_corrupt(slot)
+
+	var probe := Game.save_probe(slot)
+	var state := str(probe.get("state", "missing"))
+	var info: Dictionary = probe.get("info", {})
 	var status := Label.new()
 	status.add_theme_font_size_override("font_size", 16)
-	if not Game.has_save(slot):
-		status.text = Loc.t("save.empty")
-		status.add_theme_color_override("font_color", Cfg.TEXT_DIM)
-	elif corrupt:
-		status.text = Loc.t("save.corrupt")
-		status.add_theme_color_override("font_color", Cfg.RED)
-	else:
-		status.text = Loc.t("save.slot_auto") if slot == 0 else ""
-		status.add_theme_color_override("font_color", Cfg.TEXT_DIM)
+	match state:
+		"missing":
+			status.text = Loc.t("save.empty")
+			status.add_theme_color_override("font_color", Cfg.TEXT_DIM)
+		"valid":
+			status.text = Loc.t("save.slot_auto") if slot == 0 else ""
+			status.add_theme_color_override("font_color", Cfg.TEXT_DIM)
+		"recovered":
+			status.text = Loc.t("save.corrupt_recoverable")
+			status.add_theme_color_override("font_color", Cfg.ACCENT)
+		_:
+			status.text = Loc.t("save.corrupt_unrecoverable")
+			status.add_theme_color_override("font_color", Cfg.RED)
 	head.add_child(status)
 
-	var meta: Dictionary = info.get("meta", {})
-	var payload: Dictionary = info.get("payload", {})
-	var summary: Dictionary = meta.get("summary", {})
 	var detail := ""
-	if not info.is_empty():
-		var title := str(summary.get("mission_title", ""))
-		if title == "":
-			title = Loc.t("menu.free_mode")
-		var money := int(payload.get("money", summary.get("money", 0)))
-		var mins := int(meta.get("playtime_seconds", 0)) / 60
-		var when := Loc.format_datetime(str(meta.get("updated_at", "")))
-		detail = "%s · $%s · %02d:%02d · %s" % [title, Loc.thousands(money), mins / 60, mins % 60, when]
+	if state in ["valid", "recovered"]:
+		detail = _detail(info)
 	var body := Label.new()
-	body.text = detail if detail != "" else Loc.t("save.empty")
+	if state == "corrupt":
+		body.text = Loc.t("save.corrupt_hint")
+	elif detail != "":
+		body.text = detail
+	else:
+		body.text = Loc.t("save.empty")
 	body.add_theme_font_size_override("font_size", 17)
-	body.add_theme_color_override("font_color", Cfg.TEXT)
+	body.add_theme_color_override("font_color", Cfg.TEXT if detail != "" else Cfg.TEXT_DIM)
 	v.add_child(body)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	v.add_child(row)
 	var action := Button.new()
-	action.text = Loc.t("menu.load" if mode == "load" else "menu.save")
 	var disabled := false
-	if corrupt:
-		action.text = Loc.t("save.recovered")
-	elif mode == "save" and slot == 0:
-		disabled = true
+	if state == "recovered":
+		action.text = Loc.t("save.recover")
+	elif state == "corrupt":
 		action.text = Loc.t("save.readonly")
-	elif mode == "load" and not Game.has_save(slot):
 		disabled = true
-	if mode == "save" and Game.has_save(slot) and _confirm_slot == slot:
+	elif state == "missing":
+		action.text = Loc.t("menu.save") if mode == "save" else Loc.t("menu.load")
+		if mode == "load":
+			disabled = true
+	elif mode == "save" and slot == 0:
+		action.text = Loc.t("save.readonly")
+		disabled = true
+	elif mode == "save" and _confirm_slot == slot:
 		action.text = Loc.t("save.confirm")
-	elif mode == "save" and Game.has_save(slot):
+	elif mode == "save":
 		action.text = Loc.t("save.overwrite_title")
+	else:
+		action.text = Loc.t("menu.load")
 	action.disabled = disabled
 	action.pressed.connect(func() -> void:
-		if mode == "save" and Game.has_save(slot) and _confirm_slot != slot:
+		if state == "recovered":
+			slot_selected.emit(slot, MODE_RECOVER)
+			return
+		if mode == "save" and state in ["valid", "recovered"] and _confirm_slot != slot:
 			_confirm_slot = slot
 			rebuild()
 			return
 		slot_selected.emit(slot, mode))
 	row.add_child(action)
-	if mode == "load" and slot > 0 and Game.has_save(slot):
+
+	if mode == "load" and slot > 0 and state != "missing":
 		var del := Button.new()
 		del.text = Loc.t("save.delete") if _confirm_delete != slot else Loc.t("save.delete_confirm")
 		del.pressed.connect(func() -> void:
@@ -147,3 +164,14 @@ func _card(slot: int) -> PanelContainer:
 			rebuild())
 		row.add_child(del)
 	return card
+
+
+func _detail(info: Dictionary) -> String:
+	var meta: Dictionary = info.get("meta", {})
+	var payload: Dictionary = info.get("payload", {})
+	var summary: Dictionary = meta.get("summary", {})
+	var title := Loc.save_mission_title(meta)
+	var money := int(payload.get("money", summary.get("money", 0)))
+	var mins := int(meta.get("playtime_seconds", 0)) / 60
+	var when := Loc.format_datetime(str(meta.get("updated_at", "")))
+	return "%s · $%s · %02d:%02d · %s" % [title, Loc.thousands(money), mins / 60, mins % 60, when]

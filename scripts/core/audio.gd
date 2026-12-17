@@ -15,6 +15,8 @@ const SFX_FILES := {
 	"pickup": "res://assets/audio/pickup.wav",
 	"cash": "res://assets/audio/cash.wav",
 	"click": "res://assets/audio/ui_click.wav",
+	"ui_click": "res://assets/audio/ui_click.wav",
+	"throw": "res://assets/audio/reload.wav",
 	"mission_complete": "res://assets/audio/mission_complete.wav",
 	"mission_fail": "res://assets/audio/mission_fail.wav",
 	"death": "res://assets/audio/death.wav",

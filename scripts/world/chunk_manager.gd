@@ -133,13 +133,17 @@ func _add_prop(parent: Node2D, p: Dictionary) -> void:
 
 
 func set_night(factor: float) -> void:
-	night_factor = clampf(factor, 0.0, 1.0)
+	var v := clampf(factor, 0.0, 1.0)
+	if absf(v - night_factor) < 0.01:
+		return
+	night_factor = v
 	var alpha := 0.0
 	if night_factor > 0.45:
-		alpha = (night_factor - 0.45) / 0.55 * 0.55
+		alpha = (night_factor - 0.45) / 0.55 * 0.68
 	for g in _glows:
 		if is_instance_valid(g):
 			g.modulate.a = alpha
+			g.scale = Vector2(1.8, 1.8) if alpha > 0.01 else Vector2(1.6, 1.6)
 
 
 func total_props() -> int:

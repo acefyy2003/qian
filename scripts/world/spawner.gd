@@ -19,6 +19,7 @@ var _escape_t := 0.0
 var _cop_target := 0
 
 const TRAFFIC_TYPES := ["sedan", "sedan2", "taxi", "suv", "van"]
+const MAX_NEAR_DIST := 2200.0
 
 
 func setup(c: CityData, p: Player, actor_root: Node2D) -> void:
@@ -177,17 +178,86 @@ func _road_point_between(min_d: float, max_d: float) -> Vector2:
 
 
 func _spawn_traffic_near() -> void:
-	var pos := _road_point_between(800.0, 2400.0)
-	if pos == Vector2.ZERO:
+	var tid := _pick_traffic_type()
+	if tid == "":
 		return
-	var dirs := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
-	var dir: Vector2 = dirs[rng.randi() % dirs.size()]
+	var pos := Vector2.ZERO
+	var dir := Vector2.ZERO
+	if tid == "bus":
+		for attempt in 8:
+			var p := _road_point_between(1000.0, 2400.0)
+			if p == Vector2.ZERO:
+				break
+			var d := _traffic_dir_for(p, "bus")
+			if d != Vector2.ZERO:
+				pos = p
+				dir = d
+				break
+		if pos == Vector2.ZERO:
+			return
+	else:
+		pos = _road_point_between(800.0, 2400.0)
+		if pos == Vector2.ZERO:
+			return
+		dir = _traffic_dir_for(pos, tid)
 	var car := TrafficCar.new()
-	car.type_id = TRAFFIC_TYPES[rng.randi() % TRAFFIC_TYPES.size()]
+	car.type_id = tid
 	actors.add_child(car)
 	car.global_position = pos
 	car.setup_traffic(city, pos, dir)
 	traffic.append(car)
+
+
+func _pick_traffic_type() -> String:
+	var entries: Array = []
+	var total := 0
+	for id in Data.vehicles.keys():
+		var spec: Dictionary = Data.vehicles[id]
+		var w := int(spec.get("traffic_weight", 0))
+		if w <= 0:
+			continue
+		var cap := int(spec.get("traffic_max_near", 0))
+		if cap > 0 and _near_count(str(id)) >= cap:
+			continue
+		entries.append({"id": str(id), "w": w})
+		total += w
+	if entries.is_empty():
+		return "sedan"
+	var roll := rng.randi_range(0, maxi(0, total - 1))
+	for e in entries:
+		roll -= int(e["w"])
+		if roll < 0:
+			return str(e["id"])
+	return "sedan"
+
+
+func _near_count(type_id: String) -> int:
+	var n := 0
+	for v in traffic:
+		if is_instance_valid(v) and str(v.type_id) == type_id \
+				and v.global_position.distance_to(player.global_position) < MAX_NEAR_DIST:
+			n += 1
+	return n
+
+
+## 巴士只能走主干道（网格索引 0/3/6）；返回可行驶方向，非法返回 ZERO。
+func _traffic_dir_for(pos: Vector2, type_id: String) -> Vector2:
+	var dirs := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
+	if type_id != "bus":
+		return dirs[rng.randi() % dirs.size()]
+	var grid := city.nearest_grid(pos)
+	var v_art := int(grid.x) % 3 == 0
+	var h_art := int(grid.y) % 3 == 0
+	if not v_art and not h_art:
+		return Vector2.ZERO
+	var allowed: Array = []
+	if v_art:
+		allowed.append(Vector2(0, 1))
+		allowed.append(Vector2(0, -1))
+	if h_art:
+		allowed.append(Vector2(1, 0))
+		allowed.append(Vector2(-1, 0))
+	return allowed[rng.randi() % allowed.size()]
 
 
 func _spawn_ped_near() -> void:

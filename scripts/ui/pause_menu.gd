@@ -136,6 +136,11 @@ func _on_slot_selected(slot: int, mode: String) -> void:
 			Game.say(Loc.t("save.saved_slot", {"slot": Loc.slot_name(slot)}), Cfg.ACCENT)
 		slots.visible = false
 		panel.visible = true
+	elif mode == "recover":
+		if Game.restore_from_backup(slot):
+			Game.say(Loc.t("save.recovered"), Cfg.ACCENT)
+		slots.visible = false
+		load_slot_requested.emit(slot)
 	else:
 		slots.visible = false
 		load_slot_requested.emit(slot)

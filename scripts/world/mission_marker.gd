@@ -5,7 +5,7 @@ extends Node2D
 var color := Color(0.98, 0.78, 0.3)
 var active := true
 var _t := 0.0
-var label := ""
+var label_key := ""
 
 
 func _ready() -> void:
@@ -13,9 +13,9 @@ func _ready() -> void:
 	set_process(true)
 
 
-func set_target(pos: Vector2, text: String = "") -> void:
+func set_target(pos: Vector2, key: String = "") -> void:
 	global_position = pos
-	label = text
+	label_key = key
 	visible = true
 	active = true
 
@@ -23,6 +23,7 @@ func set_target(pos: Vector2, text: String = "") -> void:
 func clear() -> void:
 	visible = false
 	active = false
+	label_key = ""
 
 
 func _process(delta: float) -> void:
@@ -49,6 +50,6 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([
 		top + Vector2(0, -14), top + Vector2(14, 0), top + Vector2(0, 14), top + Vector2(-14, 0)
 	]), color)
-	if label != "" and Cfg.font_bold:
-		draw_string(Cfg.font_bold, top + Vector2(-120, -22), label, HORIZONTAL_ALIGNMENT_CENTER, 240, 18,
+	if label_key != "" and Cfg.font_bold:
+		draw_string(Cfg.font_bold, top + Vector2(-120, -22), Loc.t(label_key), HORIZONTAL_ALIGNMENT_CENTER, 240, 18,
 			Color(1, 1, 1, 0.92))

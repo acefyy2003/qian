@@ -12,6 +12,7 @@ var root: Control
 var painter: Control
 
 var _clock := 0.0
+var _redraw_t := 0.0
 var _notifs: Array = []
 var _damage_flash := 0.0
 var _prompt := ""
@@ -37,14 +38,24 @@ var shop_close: Button
 var result_panel: PanelContainer
 var result_title: Label
 var result_sub: Label
+var result_close: Button
 var result_t := 0.0
+var _result_persistent := false
+var _result_success := true
+var _result_title_key := ""
+var _result_reason := ""
+var _result_retry := false
+var _result_giver := ""
 var _shop_poi := ""
+var _list_poi := ""
+var _list_data: Array = []
 
 var map_open := false
 var _show_help := false
 var _death := false
 var _arrest := false
 var _arrest_fine := 0
+var _arrest_t := 0.0
 var _retry_hint := false
 
 var _tutorial_key := ""
@@ -131,7 +142,7 @@ func _build() -> void:
 	shop_close.pressed.connect(close_shop)
 	sv.add_child(shop_close)
 
-	result_panel = _center_panel(600, 200)
+	result_panel = _center_panel(640, 300)
 	var rv := VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 6)
 	result_panel.get_child(0).add_child(rv)
@@ -140,7 +151,14 @@ func _build() -> void:
 	rv.add_child(result_title)
 	result_sub = _label("", 24, Cfg.TEXT)
 	result_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result_sub.custom_minimum_size = Vector2(560, 0)
 	rv.add_child(result_sub)
+	result_close = Button.new()
+	Loc.bind(result_close, "menu.close")
+	result_close.pressed.connect(hide_mission_failed)
+	result_close.visible = false
+	rv.add_child(result_close)
 	result_panel.visible = false
 
 	_apply_language()
@@ -186,12 +204,14 @@ func show_tutorial(key: String) -> void:
 func show_arrest(fine: int) -> void:
 	_arrest = true
 	_arrest_fine = fine
+	_arrest_t = 0.0
 	_death = false
 	map_open = false
 
 
 func hide_arrest() -> void:
 	_arrest = false
+	_arrest_t = 0.0
 
 
 func show_retry_hint() -> void:
@@ -247,8 +267,9 @@ func _on_paint() -> void:
 		painter.draw_string(Cfg.font_regular, Vector2(0, vp.y * 0.42 + 46),
 			Loc.t("arrest.sub", {"fine": _arrest_fine}),
 			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 26, Cfg.TEXT)
-		painter.draw_string(Cfg.font_regular, Vector2(0, vp.y * 0.42 + 92), Loc.t("arrest.hint"),
-			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 20, Cfg.ACCENT)
+		if _arrest_t >= 0.3:
+			painter.draw_string(Cfg.font_regular, Vector2(0, vp.y * 0.42 + 92), Loc.t("arrest.busted_hint"),
+				HORIZONTAL_ALIGNMENT_CENTER, vp.x, 20, Cfg.ACCENT)
 	if bool(Cfg.settings.get("show_fps", false)):
 		painter.draw_string(Cfg.font_regular, Vector2(vp.x - 120, 24), "%d FPS" % Engine.get_frames_per_second(),
 			HORIZONTAL_ALIGNMENT_RIGHT, 100, 16, Cfg.TEXT_DIM)
@@ -520,7 +541,9 @@ func _process(delta: float) -> void:
 	_damage_flash = maxf(0.0, _damage_flash - delta * 2.2)
 	_wanted_pulse = maxf(0.0, _wanted_pulse - delta * 0.5)
 	_tutorial_t = maxf(0.0, _tutorial_t - delta)
-	if result_panel and result_panel.visible:
+	if _arrest:
+		_arrest_t += delta
+	if result_panel and result_panel.visible and not _result_persistent:
 		result_t -= delta
 		if result_t <= 0.0:
 			result_panel.visible = false
@@ -532,7 +555,11 @@ func _process(delta: float) -> void:
 		_objective = missions.current_objective() if missions else ""
 		_objective_title = missions.current_title() if missions else ""
 		_mission_prompt = missions.mission_interact_state() if missions else {}
-	painter.queue_redraw()
+	# HUD 绘制限流到 45 Hz，降低软件渲染下的每帧开销。
+	_redraw_t += delta
+	if _redraw_t >= 1.0 / 45.0:
+		_redraw_t = 0.0
+		painter.queue_redraw()
 
 
 func _update_prompt() -> void:
@@ -543,6 +570,11 @@ func _update_prompt() -> void:
 		return
 	if not _mission_prompt.is_empty():
 		return
+	if missions:
+		var cj := missions.carjack_prompt()
+		if cj != "":
+			_prompt = "[F] " + cj
+			return
 	var best := ""
 	var best_d := 130.0
 	for pid in city.pois.keys():
@@ -627,6 +659,8 @@ func advance_dialog() -> void:
 
 # ------------------------------------------------------------------ 任务列表
 func show_mission_list(poi_id: String, list: Array) -> void:
+	_list_poi = poi_id
+	_list_data = list
 	for c in list_box.get_children():
 		c.queue_free()
 	var title := _label(Loc.t("mission.available"), 30, Cfg.ACCENT)
@@ -667,8 +701,10 @@ func show_mission_list(poi_id: String, list: Array) -> void:
 	leave.text = Loc.t("menu.close")
 	leave.pressed.connect(close_mission_list)
 	list_box.add_child(leave)
+	var was_open := list_panel.visible
 	list_panel.visible = true
-	Game.push_ui("mission_list")
+	if not was_open:
+		Game.push_ui("mission_list")
 
 
 func close_mission_list() -> void:
@@ -787,11 +823,56 @@ func close_shop() -> void:
 
 # ------------------------------------------------------------------ 结果
 func show_mission_result(mission: Dictionary, success: bool, text: String) -> void:
-	result_title.text = Loc.t("mission.success") if success else Loc.t("mission.failed_title")
-	result_title.add_theme_color_override("font_color", Cfg.ACCENT if success else Cfg.RED)
-	result_sub.text = "%s\n%s" % [Loc.t(str(mission.get("title", ""))), text]
+	_result_success = success
+	_result_title_key = str(mission.get("title", ""))
+	_result_reason = ""
+	_result_retry = false
+	_result_giver = ""
+	_result_persistent = false
+	_render_result(text)
 	result_panel.visible = true
 	result_t = 5.0
+	result_close.visible = false
+
+
+## 失败面板：持久显示，关闭后 HUD 仍保留回发布点/检查点指引。
+func show_mission_failed(title_key: String, reason: String, retry: bool, giver_poi: String) -> void:
+	_result_success = false
+	_result_title_key = title_key
+	_result_reason = reason
+	_result_retry = retry
+	_result_giver = giver_poi
+	_result_persistent = true
+	_render_result("")
+	result_panel.visible = true
+	result_close.visible = true
+
+
+func hide_mission_failed() -> void:
+	if result_panel and result_panel.visible and _result_persistent:
+		result_panel.visible = false
+
+
+func _poi_name(pid: String) -> String:
+	if pid == "" or city == null or not city.pois.has(pid):
+		return ""
+	return Loc.t(str(city.pois[pid].get("name", pid)))
+
+
+func _render_result(text: String) -> void:
+	result_title.text = Loc.t("mission.success") if _result_success else Loc.t("mission.failed_title")
+	result_title.add_theme_color_override("font_color", Cfg.ACCENT if _result_success else Cfg.RED)
+	if _result_success:
+		result_sub.text = "%s\n%s" % [Loc.t(_result_title_key), text]
+		return
+	var lines: Array = [Loc.t(_result_title_key), Loc.t("mission.failed." + _result_reason)]
+	if _result_retry:
+		lines.append(Loc.t("mission.retry_hint"))
+	else:
+		lines.append(Loc.t("mission.retry_none"))
+		var giver := _poi_name(_result_giver)
+		lines.append(Loc.t("mission.return_giver") + ("  ·  " + giver if giver != "" else ""))
+	result_sub.text = "\n".join(lines)
 
 
 # ------------------------------------------------------------------ 输入
@@ -807,6 +888,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause"):
+		if result_panel and result_panel.visible and _result_persistent:
+			hide_mission_failed()
+			get_viewport().set_input_as_handled()
+			return
 		if _show_help:
 			_close_help()
 			get_viewport().set_input_as_handled()
@@ -866,4 +951,6 @@ func _apply_language() -> void:
 	if shop_panel and shop_panel.visible:
 		open_shop(_shop_poi)
 	if list_panel and list_panel.visible:
-		pass
+		show_mission_list(_list_poi, _list_data)
+	if result_panel and result_panel.visible:
+		_render_result("")

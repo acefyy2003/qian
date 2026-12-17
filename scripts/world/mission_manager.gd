@@ -26,6 +26,11 @@ var _interact_t := 0.0
 var _ambient_timer := 150.0
 var _retry: Dictionary = {}
 var _retry_ready := false
+var failure_reason := ""
+var _return_poi := ""
+var _mission_owner: Pedestrian = null
+var _carjack_wanted_applied := false
+var _revision_notice := ""
 
 
 func setup(c: CityData, p: Player, s: Spawner, h: HUD, m: MissionMarker) -> void:
@@ -37,10 +42,15 @@ func setup(c: CityData, p: Player, s: Spawner, h: HUD, m: MissionMarker) -> void
 	if marker:
 		marker.z_index = 5
 	var st := Game.mission_state
+	_revision_notice = str(st.get("revision_reset", ""))
+	if _revision_notice != "":
+		st.erase("revision_reset")
 	if str(st.get("active", "")) != "":
 		resume_active()
 	else:
 		_maybe_auto_start()
+	if _revision_notice != "":
+		Game.say(Loc.t("mission.revision_reset"), Cfg.ACCENT)
 	_ambient_timer = randf_range(60.0, 110.0)
 
 
@@ -114,6 +124,8 @@ func has_active() -> bool:
 
 
 func current_objective() -> String:
+	if state == "failed":
+		return Loc.t("mission.retry_hint") if has_retry() else Loc.t("mission.return_giver")
 	if active_mission.is_empty() or state != "active":
 		return ""
 	var steps: Array = active_mission.get("steps", [])
@@ -123,7 +135,31 @@ func current_objective() -> String:
 
 
 func current_title() -> String:
-	return Loc.t(str(active_mission.get("title", ""))) if not active_mission.is_empty() else ""
+	if active_mission.is_empty():
+		return ""
+	return Loc.t(str(active_mission.get("title", "")))
+
+
+func failure_reason_text() -> String:
+	if failure_reason == "":
+		return ""
+	return Loc.t("mission.failed." + failure_reason)
+
+
+func return_poi_id() -> String:
+	if _return_poi != "":
+		return _return_poi
+	if not active_mission.is_empty():
+		return str(active_mission.get("return_poi", active_mission.get("giver", "")))
+	return ""
+
+
+func return_poi_name() -> String:
+	var pid := return_poi_id()
+	if pid == "" or city == null:
+		return ""
+	var poi: Dictionary = city.pois.get(pid, {})
+	return Loc.t(str(poi.get("name", pid)))
 
 
 func current_time_left() -> float:
@@ -143,6 +179,11 @@ func _step_target(st: Dictionary) -> Vector2:
 		var mv: Vehicle = _vehicle_map.get("mission", null)
 		if is_instance_valid(mv):
 			return mv.global_position
+	if str(st.get("type", "")) == "carjack":
+		var def: Dictionary = st.get("spawn_vehicle", {})
+		var cv: Vehicle = _vehicle_map.get(str(def.get("key", "target")), null)
+		if is_instance_valid(cv):
+			return cv.global_position
 	var target := str(st.get("target", ""))
 	if target.begins_with("poi."):
 		var base := city.poi_pos(target)
@@ -185,7 +226,7 @@ func mission_interact_state() -> Dictionary:
 
 # ------------------------------------------------------------------ 开始
 func offer(mission: Dictionary) -> void:
-	if mission.is_empty() or state != "idle":
+	if mission.is_empty() or not state in ["idle", "failed"]:
 		return
 	var first_steps: Array = mission.get("steps", [])
 	var starts_with_dialog := not first_steps.is_empty() \
@@ -213,6 +254,11 @@ func begin(mission: Dictionary, start_index: int = -1) -> void:
 	if mission.is_empty():
 		return
 	active_mission = mission
+	_clear_failed(str(mission.get("id", "")))
+	failure_reason = ""
+	_return_poi = ""
+	_mission_owner = null
+	_carjack_wanted_applied = false
 	step_index = clamp(start_index if start_index >= 0 else 0, 0, maxi(0, (mission.get("steps", []) as Array).size() - 1))
 	progress = {"kills": 0, "collected": 0}
 	state = "active"
@@ -299,10 +345,72 @@ func _begin_step(resume: bool = false) -> void:
 			var def: Dictionary = st.get("spawn_vehicle", {})
 			if not def.is_empty() and not _has_vehicle(str(def.get("key", "mission"))):
 				_spawn_key_vehicle(str(def.get("key", "mission")), str(def.get("id", "sedan")), target, 0.0)
+		"carjack":
+			_carjack_wanted_applied = false
+			var cdef: Dictionary = st.get("spawn_vehicle", {})
+			var ckey := str(cdef.get("key", "target"))
+			if not cdef.is_empty() and not _has_vehicle(ckey):
+				_spawn_key_vehicle(ckey, str(cdef.get("id", "sports")), target, 0.0)
+			_spawn_mission_owner(st, target)
 	if bool(st.get("checkpoint", false)) and not resume:
 		_save_checkpoint()
 	if marker:
-		marker.set_target(_step_target(st), obj)
+		marker.set_target(_step_target(st), str(st.get("obj", "")))
+
+
+func _spawn_mission_owner(st: Dictionary, base: Vector2) -> void:
+	if spawner == null:
+		return
+	if is_instance_valid(_mission_owner) and not _mission_owner.dead:
+		return
+	var owner_def: Dictionary = st.get("owner", {})
+	if owner_def.is_empty():
+		return
+	var off: Array = owner_def.get("offset", [-40, 0])
+	var pos := base + Vector2(float(off[0]), float(off[1]))
+	var ped := spawner.spawn_ped(str(owner_def.get("faction", "civilian")), pos, pos)
+	ped.mission_npc = bool(owner_def.get("mission_npc", true))
+	ped.robbable = bool(owner_def.get("robbable", false))
+	ped.set_physics_process(false)
+	_mission_owner = ped
+
+
+func _on_carjack_taken(st: Dictionary) -> void:
+	if _carjack_wanted_applied:
+		return
+	var owner_def: Dictionary = st.get("owner", {})
+	var radius := float(owner_def.get("witness_radius", 260.0))
+	var stars := int(st.get("wanted_on_enter", 1))
+	if is_instance_valid(_mission_owner) and not _mission_owner.dead \
+			and player.global_position.distance_to(_mission_owner.global_position) <= radius:
+		Game.add_wanted(stars)
+		_carjack_wanted_applied = true
+		_mission_owner.set_physics_process(true)
+		_mission_owner.scared = float(owner_def.get("flee_seconds", 8.0))
+		_mission_owner.threat = player.global_position
+		_mission_owner.state = "flee"
+		Game.say(Loc.t("notify.carjack_witness"), Cfg.RED)
+	else:
+		Game.say(Loc.t("notify.carjack_clean"), Cfg.ACCENT)
+
+
+## s3 靠近目标车时的 [F] 抢车提示；无目标返回空串。
+func carjack_prompt() -> String:
+	if state != "active" or active_mission.is_empty() or player == null or player.vehicle != null:
+		return ""
+	var steps: Array = active_mission.get("steps", [])
+	if step_index >= steps.size():
+		return ""
+	var st: Dictionary = steps[step_index]
+	if str(st.get("type", "")) != "carjack":
+		return ""
+	var def: Dictionary = st.get("spawn_vehicle", {})
+	var v: Vehicle = _vehicle_map.get(str(def.get("key", "target")), null)
+	if not is_instance_valid(v):
+		return ""
+	if player.global_position.distance_to(v.global_position) > 180.0:
+		return ""
+	return Loc.t("prompt.carjack")
 
 
 func _cleanup_step() -> void:
@@ -314,6 +422,9 @@ func _cleanup_step() -> void:
 		if is_instance_valid(pk):
 			pk.queue_free()
 	_pickups.clear()
+	if is_instance_valid(_mission_owner):
+		_mission_owner.queue_free()
+	_mission_owner = null
 
 
 func _show_tutorial(id: String) -> void:
@@ -390,9 +501,21 @@ func _check_step(delta: float) -> void:
 			if dist < radius and player.vehicle != null and absf(player.vehicle.speed) < 26.0:
 				_stop_t += delta
 				if _stop_t >= float(st.get("stop_seconds", 1.0)):
+					if bool(st.get("exit_vehicle", false)) and player.vehicle != null:
+						player.vehicle.request_exit()
 					_advance()
 			else:
 				_stop_t = 0.0
+		"carjack":
+			var cdef: Dictionary = st.get("spawn_vehicle", {})
+			var ckey := str(cdef.get("key", "target"))
+			var cv: Vehicle = _vehicle_map.get(ckey, null)
+			if not is_instance_valid(cv) or cv.destroyed_flag:
+				fail_mission("vehicle_destroyed")
+				return
+			if player.vehicle == cv:
+				_on_carjack_taken(st)
+				_advance()
 		"interact":
 			if player.vehicle != null:
 				_interact_t = 0.0
@@ -526,10 +649,16 @@ func _reward_text(reward: Dictionary, bonus: int = 0) -> String:
 
 
 func fail_mission(reason: String) -> void:
-	if active_mission.is_empty():
+	if active_mission.is_empty() or state != "active":
 		return
+	_apply_failed(reason)
+
+
+## 统一失败结算：面板持久、失败原因、回发布点/检查点指引。
+func _apply_failed(reason: String) -> void:
 	var mission := active_mission
-	state = "idle"
+	state = "failed"
+	failure_reason = reason
 	var failed: Array = Game.mission_state.get("failed", [])
 	var id := str(mission.get("id", ""))
 	if not failed.has(id):
@@ -538,18 +667,69 @@ func fail_mission(reason: String) -> void:
 	Game.mission_state["active"] = ""
 	Game.mission_state["step"] = 0
 	Game.mission_state["progress"] = {}
-	if marker:
-		marker.clear()
+	Game.mission_state["failure_reason"] = reason
+	_return_poi = str(mission.get("return_poi", mission.get("giver", "")))
+	Game.mission_state["failed_return_poi"] = _return_poi
+	_retry_ready = not _retry.is_empty()
 	if hud:
 		hud.set_objective("")
 		hud.hide_dialog()
-		hud.show_mission_result(mission, false, Loc.t("mission.failed." + reason))
-		if not _retry.is_empty():
-			hud.show_retry_hint()
+		hud.hide_retry_hint()
+		hud.show_mission_failed(str(mission.get("title", "")), reason, has_retry(), return_poi_name())
+	if marker:
+		if has_retry():
+			var steps: Array = mission.get("steps", [])
+			var rs := int(_retry.get("step", 0))
+			if rs >= 0 and rs < steps.size():
+				marker.set_target(_step_target(steps[rs]), "mission.retry_hint")
+			else:
+				marker.clear()
+		else:
+			var pid := return_poi_id()
+			if pid != "" and city != null:
+				marker.set_target(city.poi_pos(pid), "mission.return_giver")
+			else:
+				marker.clear()
 	Audio.sfx("mission_fail", 0.0)
-	_retry_ready = not _retry.is_empty()
 	_cleanup_step()
 	mission_finished.emit(mission, false)
+
+
+## 被捕开始：立即停止计时、清目标，失败结算延后到释放。
+func on_arrest_started() -> void:
+	if state != "active":
+		return
+	state = "failed_pending_release"
+	failure_reason = "arrest"
+	_time_left = 0.0
+	_step_time_left = 0.0
+	Game.mission_state["failure_reason"] = "arrest"
+	if hud:
+		hud.set_objective("")
+		hud.hide_dialog()
+		hud.hide_retry_hint()
+	if marker:
+		marker.clear()
+	_cleanup_step()
+
+
+## 被捕结束（警局释放）：展示失败面板与重试/回发布点指引。
+func on_arrest_finished() -> void:
+	if state != "failed_pending_release":
+		return
+	_apply_failed("arrest")
+
+
+func _clear_failed(id: String) -> void:
+	if id == "":
+		return
+	Game.mission_state["failed"] = (Game.mission_state.get("failed", []) as Array).filter(
+		func(x): return str(x) != id)
+	Game.mission_state["checkpoint"] = {}
+	Game.mission_state.erase("failure_reason")
+	Game.mission_state.erase("failed_return_poi")
+	_retry = {}
+	_retry_ready = false
 
 
 func has_retry() -> bool:
@@ -557,13 +737,17 @@ func has_retry() -> bool:
 
 
 func retry_last_checkpoint() -> bool:
-	if _retry.is_empty():
+	if Game.arresting or _retry.is_empty():
 		return false
 	var mission := Data.mission_by_id(str(_retry.get("mission", "")))
 	if mission.is_empty():
 		return false
 	active_mission = mission
 	state = "active"
+	failure_reason = ""
+	Game.mission_state.erase("failure_reason")
+	Game.mission_state.erase("failed_return_poi")
+	_mission_owner = null
 	step_index = int(_retry.get("step", 0))
 	progress = _retry.get("progress", {"kills": 0, "collected": 0})
 	Game.mission_state["active"] = str(mission.get("id", ""))
@@ -594,6 +778,7 @@ func retry_last_checkpoint() -> bool:
 	_retry_ready = not _retry.is_empty()
 	if hud:
 		hud.hide_retry_hint()
+		hud.hide_mission_failed()
 	return true
 
 
@@ -624,6 +809,10 @@ func abandon() -> bool:
 	var id := str(active_mission.get("id", ""))
 	var mission := active_mission
 	state = "idle"
+	failure_reason = ""
+	_return_poi = ""
+	Game.mission_state.erase("failure_reason")
+	Game.mission_state.erase("failed_return_poi")
 	Game.mission_state["active"] = ""
 	Game.mission_state["step"] = 0
 	Game.mission_state["progress"] = {}
@@ -636,6 +825,7 @@ func abandon() -> bool:
 		hud.set_objective("")
 		hud.hide_dialog()
 		hud.hide_retry_hint()
+		hud.hide_mission_failed()
 	Audio.sfx("mission_fail", -4.0)
 	Game.say(Loc.t("mission.abandoned"), Cfg.TEXT_DIM)
 	_cleanup_step()

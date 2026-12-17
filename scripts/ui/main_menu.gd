@@ -120,7 +120,12 @@ func _ready() -> void:
 	slots.visible = false
 	slots.closed.connect(func() -> void: slots.visible = false)
 	slots.slot_selected.connect(func(slot: int, mode: String) -> void:
-		if mode == "load":
+		if mode == "recover":
+			if Game.restore_from_backup(slot):
+				Game.say(Loc.t("save.recovered"), Cfg.ACCENT)
+			slots.visible = false
+			load_slot_requested.emit(slot)
+		elif mode == "load":
 			slots.visible = false
 			load_slot_requested.emit(slot))
 	root.add_child(slots)
@@ -128,7 +133,10 @@ func _ready() -> void:
 	credits = _build_credits()
 	root.add_child(credits)
 	_refresh_save_info()
-	Loc.language_changed.connect(func(_l): _refresh_save_info())
+	Loc.language_changed.connect(func(_l):
+		_refresh_save_info()
+		if slots.visible:
+			slots.rebuild())
 
 
 func _menu_button(key: String, cb: Callable) -> Button:
@@ -153,9 +161,7 @@ func _refresh_save_info() -> void:
 	var payload: Dictionary = info.get("payload", {})
 	var summary: Dictionary = meta.get("summary", {})
 	_continue_btn.disabled = false
-	var title := str(summary.get("mission_title", ""))
-	if title == "":
-		title = Loc.t("menu.free_mode")
+	var title := Loc.save_mission_title(meta)
 	var missions := int((payload.get("stats", {}) as Dictionary).get("missions", 0))
 	_save_label.text = "%s · " % title + Loc.t("menu.save_info", {
 		"money": Loc.thousands(int(payload.get("money", summary.get("money", 0)))),

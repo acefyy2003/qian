@@ -7,6 +7,7 @@ var game: Node2D
 
 func _ready() -> void:
 	randomize()
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_args()
 	if "--smoke" in args or "--smoke" in OS.get_cmdline_user_args():
 		show_menu()
@@ -39,6 +40,7 @@ func show_menu() -> void:
 
 
 func _start_new() -> void:
+	Game.session_source = "new_game"
 	Game.new_game_start()
 	Game.time_of_day = 19.5
 	Game.weather = "clear"
@@ -53,12 +55,14 @@ func _continue_game() -> void:
 		return
 	if not Game.load_game(slot):
 		return
+	Game.session_source = "load"
 	_launch_game()
 
 
 func _load_slot(slot: int) -> void:
 	if not Game.load_game(slot):
 		return
+	Game.session_source = "load"
 	_launch_game()
 
 
@@ -71,6 +75,7 @@ func _launch_game() -> void:
 	Game.loading = true
 	var scene: PackedScene = load("res://scenes/game.tscn")
 	game = scene.instantiate()
+	game.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(game)
 	game.exit_to_menu.connect(_back_to_menu)
 	game.reload_requested.connect(_reload_game)
@@ -85,8 +90,16 @@ func _back_to_menu() -> void:
 
 
 func _reload_game() -> void:
+	Game.session_source = "reload"
 	get_tree().paused = false
 	if is_instance_valid(game):
 		game.queue_free()
 		game = null
 	_launch_game()
+
+
+## F11 全屏：放在常驻入口节点，任意 UI/暂停下都可用。
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("fullscreen"):
+		Cfg.set_setting("fullscreen", not bool(Cfg.settings.get("fullscreen", false)))
+		get_viewport().set_input_as_handled()

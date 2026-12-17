@@ -53,6 +53,9 @@ func _apply() -> void:
 	var chunk := get_tree().get_first_node_in_group("chunk_manager")
 	if chunk and chunk.has_method("set_night"):
 		chunk.set_night(Game.night_factor)
+	var city_node := get_tree().get_first_node_in_group("city")
+	if city_node and city_node.has_method("set_night"):
+		city_node.set_night(Game.night_factor)
 
 
 func _color_at(h: float) -> Color:

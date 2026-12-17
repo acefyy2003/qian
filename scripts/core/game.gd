@@ -11,7 +11,7 @@ signal player_died
 signal ui_changed(kind: String, open: int)
 
 const SAVE_VERSION := 2
-const GAME_VERSION := "0.1.1"
+const GAME_VERSION := "0.1.2"
 const DEFAULT_START_POS := Vector2(1968, 5344)
 const MAX_SLOT := 3
 
@@ -45,11 +45,15 @@ var arresting := false
 var player_dead := false
 var protection_t := 0.0
 var last_slot_used := 1
+## 会话来源：new_game / load / reload / menu；用于“只在新游戏首次进入”的欢迎提示。
+var session_source := "menu"
+var welcome_shown := false
 
 var _vehicle_provider: Callable = Callable()
 var _checkpoint_provider: Callable = Callable()
 var _pending_vehicle: Dictionary = {}
 var _pending_checkpoint: Dictionary = {}
+var _parse_logged: Dictionary = {}
 
 
 var input_blocked: bool:
@@ -107,6 +111,7 @@ func reset_new_game() -> void:
 	protection_t = 0.0
 	_pending_vehicle = {}
 	_pending_checkpoint = {}
+	welcome_shown = false
 
 
 func new_game_start() -> void:
@@ -402,6 +407,14 @@ func _checkpoint_state() -> Dictionary:
 
 
 func collect_payload() -> Dictionary:
+	var ms := mission_state.duplicate(true)
+	var active := str(ms.get("active", ""))
+	if active != "":
+		var m := Data.mission_by_id(active)
+		if m.has("revision"):
+			var revs: Dictionary = ms.get("mission_revision", {})
+			revs[active] = int(m.get("revision", 0))
+			ms["mission_revision"] = revs
 	return {
 		"money": money,
 		"health": health,
@@ -413,7 +426,7 @@ func collect_payload() -> Dictionary:
 		"safehouse": safehouse,
 		"current_weapon": current_weapon,
 		"weapons": weapons.duplicate(true),
-		"mission_state": mission_state.duplicate(true),
+		"mission_state": ms,
 		"stats": stats.duplicate(true),
 		"playtime": playtime,
 		"vehicle": _vehicle_state(),
@@ -526,6 +539,7 @@ func load_game(slot: int) -> bool:
 		mission_state["slot_cooldowns"] = {}
 	if not mission_state.has("checkpoint"):
 		mission_state["checkpoint"] = {}
+	_migrate_mission_revision()
 	stats = payload.get("stats", {})
 	if stats.is_empty():
 		stats = {"kills": 0, "missions": 0, "earned": 0, "deaths": 0, "driven": 0.0, "robbed": 0}
@@ -643,13 +657,27 @@ func _read_json(path: String) -> Dictionary:
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return {}
-	var parsed = JSON.parse_string(f.get_as_text())
+	var text := f.get_as_text()
 	f.close()
-	return parsed if parsed is Dictionary else {}
+	var j := JSON.new()
+	if j.parse(text) != OK:
+		_log_parse_fail(path)
+		return {}
+	return j.data if j.data is Dictionary else {}
+
+
+func _log_parse_fail(path: String) -> void:
+	if bool(_parse_logged.get(path, false)):
+		return
+	_parse_logged[path] = true
+	push_warning("存档解析失败（本会话仅记录一次）: " + path)
 
 
 func delete_save(slot: int) -> bool:
-	if slot <= 0 or not has_save(slot):
+	if slot <= 0:
+		return false
+	var existed := FileAccess.file_exists(save_path(slot)) or FileAccess.file_exists(save_path(slot) + ".bak")
+	if not existed:
 		return false
 	var global := ProjectSettings.globalize_path(save_path(slot))
 	DirAccess.remove_absolute(global)
@@ -657,18 +685,64 @@ func delete_save(slot: int) -> bool:
 	return true
 
 
+## 存档探测：missing / valid / recovered / corrupt。
+func save_probe(slot: int) -> Dictionary:
+	var main_path := save_path(slot)
+	var bak_path := main_path + ".bak"
+	var has_main := FileAccess.file_exists(main_path)
+	var has_bak := FileAccess.file_exists(bak_path)
+	if not has_main and not has_bak:
+		return {"state": "missing", "info": {}, "source": ""}
+	var main_w := _read_wrapper(main_path)
+	if not main_w.is_empty():
+		return {"state": "valid", "info": main_w, "source": "main"}
+	var bak_w := _read_wrapper(bak_path)
+	if not bak_w.is_empty():
+		return {"state": "recovered", "info": bak_w, "source": "bak"}
+	return {"state": "corrupt", "info": {}, "source": ""}
+
+
+func _read_wrapper(path: String) -> Dictionary:
+	var w := _unwrap(_read_json(path))
+	if w.is_empty() or not _verify_wrapper(w):
+		return {}
+	return w
+
+
+## 主档无效时回退到 .bak 摘要，并附带 source 标记。
 func save_info(slot: int) -> Dictionary:
-	return _unwrap(_read_json(save_path(slot)))
+	var probe := save_probe(slot)
+	var info: Dictionary = (probe.get("info", {}) as Dictionary).duplicate(true)
+	if info.is_empty():
+		return {}
+	info["source"] = str(probe.get("source", "main"))
+	return info
 
 
 func save_valid(slot: int) -> bool:
-	if not has_save(slot):
-		return false
-	return not _read_with_backup(slot).is_empty()
+	return str(save_probe(slot).get("state", "missing")) in ["valid", "recovered"]
 
 
 func is_corrupt(slot: int) -> bool:
-	return has_save(slot) and not save_valid(slot)
+	return str(save_probe(slot).get("state", "missing")) == "corrupt"
+
+
+## 从 .bak 原子恢复主档；返回是否恢复成功。
+func restore_from_backup(slot: int) -> bool:
+	var bak_path := save_path(slot) + ".bak"
+	if _read_wrapper(bak_path).is_empty():
+		return false
+	var bak_global := ProjectSettings.globalize_path(bak_path)
+	var final_global := ProjectSettings.globalize_path(save_path(slot))
+	var tmp_global := ProjectSettings.globalize_path(save_path(slot) + ".restore")
+	if DirAccess.copy_absolute(bak_global, tmp_global) != OK:
+		return false
+	if FileAccess.file_exists(save_path(slot)):
+		DirAccess.remove_absolute(final_global)
+	if DirAccess.rename_absolute(tmp_global, final_global) != OK:
+		DirAccess.copy_absolute(tmp_global, final_global)
+		DirAccess.remove_absolute(tmp_global)
+	return not _read_wrapper(save_path(slot)).is_empty()
 
 
 func latest_save_slot() -> int:
@@ -684,6 +758,25 @@ func latest_save_slot() -> int:
 			best_time = tstr
 			best = i
 	return best
+
+
+## 任务结构版本迁移：旧结构 active 任务清空回可接取，已完成/奖励不回滚。
+func _migrate_mission_revision() -> void:
+	var active := str(mission_state.get("active", ""))
+	if active == "":
+		return
+	var m := Data.mission_by_id(active)
+	if m.is_empty() or not m.has("revision"):
+		return
+	var revisions: Dictionary = mission_state.get("mission_revision", {})
+	var saved := int(revisions.get(active, -1))
+	if saved == int(m.get("revision", 0)):
+		return
+	mission_state["active"] = ""
+	mission_state["step"] = 0
+	mission_state["progress"] = {}
+	mission_state["checkpoint"] = {}
+	mission_state["revision_reset"] = active
 
 
 func take_pending_vehicle() -> Dictionary:

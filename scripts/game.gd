@@ -125,7 +125,9 @@ func _ready() -> void:
 		Audio.music("chase", 1.0)
 	else:
 		Audio.music("city", 1.5)
-	Game.say(Loc.t("notify.welcome"), Cfg.ACCENT)
+	if Game.session_source == "new_game" and not Game.welcome_shown:
+		Game.welcome_shown = true
+		Game.say(Loc.t("notify.welcome"), Cfg.ACCENT)
 	Game.loading = false
 	if Game.protection_t <= 0.0:
 		Game.start_protection(float(Data.crime_val("protection", "after_load", 3.0)))
@@ -356,6 +358,8 @@ func _begin_arrest() -> void:
 	hud.show_arrest(_arrest_fine)
 	Audio.sfx("mission_fail", -6.0, 1.0)
 	Game.say(Loc.t("arrest.surrender"), Cfg.TEXT_DIM)
+	if missions:
+		missions.on_arrest_started()
 
 
 func _finish_arrest() -> void:
@@ -372,8 +376,10 @@ func _finish_arrest() -> void:
 	player.respawn_at(_safe_spawn(pos + Vector2(0, 70)))
 	Game.player_pos = player.global_position
 	Game.start_protection(float(Data.crime_val("protection", "after_arrest", 3.0)))
-	Game.say(Loc.t("arrest.sub", {"fine": _arrest_fine}), Cfg.TEXT_DIM)
+	Game.say(Loc.t("arrest.release"), Cfg.TEXT_DIM)
 	Audio.music("city", 1.5)
+	if missions:
+		missions.on_arrest_finished()
 
 
 # ------------------------------------------------------------------ 交互
@@ -448,9 +454,6 @@ func _on_vehicle_entered(_v: Vehicle) -> void:
 
 # ------------------------------------------------------------------ 输入 / 菜单
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("fullscreen"):
-		Cfg.set_setting("fullscreen", not bool(Cfg.settings.get("fullscreen", false)))
-		return
 	if event.is_action_pressed("reload") and missions.has_retry() and not missions.has_active():
 		missions.retry_last_checkpoint()
 		hud.hide_death()

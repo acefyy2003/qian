@@ -117,3 +117,24 @@ func format_datetime(raw: String) -> String:
 	if raw.length() >= 16:
 		return raw.substr(0, 16).replace("T", " ")
 	return raw
+
+
+const SAVE_TITLE_ALIAS := {
+	"mission.main_01.title": "mission.m01.title",
+	"mission.main_02.title": "mission.m02.title",
+}
+
+
+## 存档摘要任务名：优先用保存时的 key 按当前语言重译，旧档回退到已存文本。
+func save_mission_title(meta: Dictionary) -> String:
+	var summary: Dictionary = meta.get("summary", {})
+	var key := str(summary.get("mission_title_key", ""))
+	if key != "":
+		if SAVE_TITLE_ALIAS.has(key):
+			key = str(SAVE_TITLE_ALIAS[key])
+		if has_key(key):
+			return t(key)
+	var legacy := str(summary.get("mission_title", ""))
+	if legacy != "":
+		return legacy
+	return t("menu.free_mode")

@@ -22,8 +22,10 @@ var destroyed_flag := false
 var burning := false
 var burn_t := 3.2
 var engine_on := false
+var speed_scale := 1.0
 
 var sprite: Sprite2D
+var visual_root: Node2D
 var engine_player: AudioStreamPlayer2D
 var siren_player: AudioStreamPlayer2D
 var hit_area: Area2D
@@ -37,6 +39,7 @@ var _crash_cd := 0.0
 var _smoke_t := 0.0
 var _hit_cd := {}
 var _stuck_t := 0.0
+var _snap_dir := 0
 
 
 func _ready() -> void:
@@ -48,11 +51,17 @@ func _ready() -> void:
 	max_health = float(spec.get("health", 260.0))
 	health = max_health
 
+	visual_root = Node2D.new()
+	visual_root.name = "Visual"
+	add_child(visual_root)
+	_snap_dir = int(round(rotation / (PI * 0.5)))
+	visual_root.rotation = float(_snap_dir) * PI * 0.5
+
 	sprite = Sprite2D.new()
 	sprite.texture = load(str(spec.get("sprite", "res://assets/art/car_sedan.png")))
 	sprite.rotation = deg_to_rad(float(spec.get("sprite_rotation_deg", 0)))
 	sprite.z_index = 1
-	add_child(sprite)
+	visual_root.add_child(sprite)
 
 	var sz: Array = spec.get("collision_size", spec.get("size", [40, 86]))
 	var shape := RectangleShape2D.new()
@@ -103,7 +112,7 @@ func _make_light(tex: Texture2D, pos: Vector2) -> Sprite2D:
 	s.modulate = Color(1.0, 0.93, 0.7, 0.0)
 	Effects.make_additive(s)
 	s.z_index = 2
-	add_child(s)
+	visual_root.add_child(s)
 	return s
 
 
@@ -135,7 +144,7 @@ func _physics_process(delta: float) -> void:
 		brake_in = true
 
 	var hp_factor := clampf(health / max_health, 0.35, 1.0)
-	var max_fwd: float = float(spec.get("max_speed", 500.0)) * hp_factor
+	var max_fwd: float = float(spec.get("max_speed", 500.0)) * hp_factor * speed_scale
 	var accel: float = float(spec.get("accel", 300.0)) * hp_factor
 	var brake_f: float = float(spec.get("brake", 700.0))
 	var reverse_max: float = float(spec.get("reverse_speed", 170.0))
@@ -205,6 +214,7 @@ func _handle_collisions(delta: float) -> void:
 
 
 func _update_visuals(delta: float) -> void:
+	_update_visual_snap()
 	var ratio := clampf(health / max_health, 0.0, 1.0)
 	if ratio < 0.75:
 		sprite.modulate = Color(1.0, 0.82 + ratio * 0.18, 0.8 + ratio * 0.2)
@@ -222,6 +232,30 @@ func _update_visuals(delta: float) -> void:
 	if head_l:
 		head_l.modulate.a = light_a
 		head_r.modulate.a = light_a
+
+
+## 视觉吸附：物理连续，贴图只在 0/90/180/270 之间切换（3° 回差）。
+func _update_visual_snap() -> void:
+	if visual_root == null:
+		return
+	var quarter := PI * 0.5
+	var q := rotation / quarter
+	var dq := q - float(_snap_dir)
+	while dq > 2.0:
+		dq -= 4.0
+	while dq < -2.0:
+		dq += 4.0
+	var hyst := deg_to_rad(3.0) / quarter
+	if dq > 0.5 + hyst:
+		_snap_dir += 1
+	elif dq < -0.5 - hyst:
+		_snap_dir -= 1
+	_snap_dir = posmod(_snap_dir, 4)
+	visual_root.rotation = float(_snap_dir) * quarter
+
+
+func visual_angle() -> float:
+	return visual_root.rotation if visual_root != null else rotation
 
 
 func _update_audio() -> void:

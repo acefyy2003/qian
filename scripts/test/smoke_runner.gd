@@ -1,11 +1,12 @@
 extends Node
-## v0.1.1 自动冒烟：37 项断言 + 截图基线（build/shots-v0.1.1）。
+## v0.1.2 自动冒烟：47 项断言 + 截图基线（build/shots-v0.1.2）。
 
 var main: Node
 var _fails: Array = []
 var _shot_n := 0
+var _requested := Vector2i.ZERO
 
-const SHOT_DIR := "res://build/shots-v0.1.1"
+const SHOT_DIR := "res://build/shots-v0.1.2"
 
 
 func _ready() -> void:
@@ -17,13 +18,13 @@ func _wait(t: float) -> void:
 	await get_tree().create_timer(t, true).timeout
 
 
-func _shot(name: String) -> void:
+func _shot(name: String, base: String = SHOT_DIR) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	var wsz := DisplayServer.window_get_size()
 	var sub := "%dx%d" % [wsz.x, wsz.y]
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SHOT_DIR + "/" + sub))
-	var path := ProjectSettings.globalize_path("%s/%s/%02d_%s.png" % [SHOT_DIR, sub, _shot_n, name])
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(base + "/" + sub))
+	var path := ProjectSettings.globalize_path("%s/%s/%02d_%s.png" % [base, sub, _shot_n, name])
 	img.save_png(path)
 	_shot_n += 1
 	print("[SHOT] ", path)
@@ -67,15 +68,31 @@ func run() -> void:
 			" usable=", DisplayServer.screen_get_usable_rect())
 		get_tree().quit()
 		return
-	print("[SMOKE] begin v0.1.1")
+	print("[SMOKE] begin v0.1.2")
 	var forced := OS.get_environment("SMOKE_SIZE")
 	if forced != "":
 		var wh := forced.split("x")
 		if wh.size() == 2:
+			_requested = Vector2i(int(wh[0]), int(wh[1]))
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_position(Vector2i(0, 0))
-			DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
+			DisplayServer.window_set_size(_requested)
 			await _wait(0.3)
+	var actual := DisplayServer.window_get_size()
+	print("[RES] requested=%dx%d actual=%dx%d screen=%dx%d" % [
+		_requested.x if _requested.x > 0 else actual.x,
+		_requested.y if _requested.y > 0 else actual.y,
+		actual.x, actual.y, DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y])
+	if OS.get_environment("SMOKE_NIGHT") == "1":
+		main._start_new()
+		await _wait(3.2)
+		var gn = main.game
+		gn.daynight.hour = 23.5
+		gn.daynight._apply()
+		await _wait(0.8)
+		await _shot("night_2330", "res://build/night-v0.1.2")
+		get_tree().quit()
+		return
 	if OS.get_environment("SMOKE_SHOTS") == "1":
 		main._start_new()
 		await _wait(3.0)
@@ -224,6 +241,25 @@ func run() -> void:
 	game.pause_menu.settings.closed.emit()
 	await _wait(0.3)
 	_check(game.pause_menu.visible and game.get_tree().paused and Game.ui_kind == "pause", "modal_nested_close")
+	# ---- F11 在暂停/设置等任意 UI 下都可全屏，且不解除暂停
+	var fs0 := bool(Cfg.settings.get("fullscreen", false))
+	var ev_on := InputEventAction.new()
+	ev_on.action = "fullscreen"
+	ev_on.pressed = true
+	get_viewport().push_input(ev_on)
+	await _wait(0.5)
+	var fs1 := bool(Cfg.settings.get("fullscreen", false))
+	var paused_ok: bool = game.get_tree().paused and game.pause_menu.visible
+	var ev_off := InputEventAction.new()
+	ev_off.action = "fullscreen"
+	ev_off.pressed = true
+	get_viewport().push_input(ev_off)
+	await _wait(0.5)
+	var fs2 := bool(Cfg.settings.get("fullscreen", false))
+	_check(fs1 != fs0 and fs2 == fs0 and paused_ok, "fullscreen_any_ui")
+	if _requested.x > 0:
+		DisplayServer.window_set_size(_requested)
+		await _wait(0.2)
 
 	# ---- i18n 暂停/设置
 	Loc.set_language("en")
@@ -258,6 +294,25 @@ func run() -> void:
 	Loc.set_language("zh")
 	await _wait(0.3)
 	game.hud.close_shop()
+	await _wait(0.2)
+
+	# ---- 世界标签 i18n
+	var poi_node = null
+	for n in game.builder._buildings:
+		if str(n.data.get("poi", "")) != "":
+			poi_node = n
+			break
+	Loc.set_language("en")
+	await _wait(0.35)
+	var lbl_key := ""
+	var lbl_en := ""
+	if poi_node != null:
+		lbl_key = str(poi_node.data.get("label_key", ""))
+		lbl_en = Loc.t(lbl_key)
+	_check(poi_node != null and lbl_key != "" and not _has_cjk(lbl_en) and Loc.t(lbl_key) == lbl_en,
+		"world_labels_i18n")
+	await _shot("world_labels_en")
+	Loc.set_language("zh")
 	await _wait(0.2)
 
 	# ---- i18n 数据校验
@@ -303,6 +358,38 @@ func run() -> void:
 	Game.save_game(3)
 	var after := Game.save_info(3)
 	_check(migrated and Game.money == 777 and v1_cleared and int(after.get("save_version", 0)) == 2, "save_v1_migration")
+	# ---- 存档摘要随语言
+	Game.mission_state["active"] = "main_02"
+	Game.save_game(1)
+	var sum_info := Game.save_info(1)
+	Loc.set_language("en")
+	await _wait(0.2)
+	var sum_en := Loc.save_mission_title(sum_info.get("meta", {}))
+	Loc.set_language("zh")
+	await _wait(0.2)
+	var sum_zh := Loc.save_mission_title(sum_info.get("meta", {}))
+	_check(sum_en == "First Job" and sum_zh == "第一单", "save_summary_i18n")
+	Game.mission_state["active"] = ""
+	# ---- 损坏槽四态与 .bak 恢复
+	Game.money = 5150
+	Game.save_game(3)
+	Game.save_game(3)
+	var pf := FileAccess.open(Game.save_path(3), FileAccess.WRITE)
+	pf.store_string("{ broken json")
+	pf.close()
+	var probe1 := str(Game.save_probe(3).get("state", ""))
+	var recovered_info := Game.save_info(3)
+	var restored := Game.restore_from_backup(3)
+	var probe2 := str(Game.save_probe(3).get("state", ""))
+	var mf := FileAccess.open(Game.save_path(3), FileAccess.WRITE)
+	mf.store_string("{ broken json again")
+	mf.close()
+	var bf := FileAccess.open(Game.save_path(3) + ".bak", FileAccess.WRITE)
+	bf.store_string("{ broken backup")
+	bf.close()
+	var probe3 := str(Game.save_probe(3).get("state", ""))
+	_check(probe1 == "recovered" and str(recovered_info.get("source", "")) == "bak" and restored \
+		and probe2 == "valid" and probe3 == "corrupt", "save_probe_corrupt")
 	game._open_pause()
 	game.pause_menu._open_slots("load")
 	await _wait(0.5)
@@ -326,6 +413,13 @@ func run() -> void:
 	s = game.player
 	_check(game != null and s.vehicle != null and Game.money == 4321, "load_vehicle_restores")
 	await _shot("load_vehicle")
+	# ---- 欢迎提示只在新游戏出现一次（读档/重载不再弹）
+	var welcome_txt := Loc.t("notify.welcome")
+	var welcomed := false
+	for n in game.hud._notifs:
+		if str(n.get("text", "")) == welcome_txt:
+			welcomed = true
+	_check(Game.welcome_shown and not welcomed, "welcome_once")
 
 	# ---- 安全落点
 	if s.vehicle != null:
@@ -343,6 +437,55 @@ func run() -> void:
 	var hp1 := Game.health
 	s.take_damage(12.0)
 	_check(Game.protection_t > 0.0 and Game.health == hp1, "load_invuln")
+
+	# ---- 救护/巴士交通
+	var art_pos := Vector2.ZERO
+	for p in game.city.intersections:
+		var gg: Vector2i = game.city.nearest_grid(p)
+		if int(gg.x) % 3 == 0 or int(gg.y) % 3 == 0:
+			art_pos = p
+			break
+	var bus_ok := false
+	if art_pos != Vector2.ZERO:
+		s.global_position = art_pos + Vector2(0, 40)
+		var bdir: Vector2 = game.spawner._traffic_dir_for(art_pos, "bus")
+		var bus: TrafficCar = TrafficCar.new()
+		bus.type_id = "bus"
+		game.actors.add_child(bus)
+		bus.global_position = art_pos
+		bus.setup_traffic(game.city, art_pos, bdir)
+		game.spawner.traffic.append(bus)
+		await _wait(0.4)
+		var no_second := true
+		for i in 40:
+			if game.spawner._pick_traffic_type() == "bus":
+				no_second = false
+		var near_bus := 0
+		for v in game.spawner.traffic:
+			if is_instance_valid(v) and str(v.type_id) == "bus" \
+					and v.global_position.distance_to(s.global_position) < 2200.0:
+				near_bus += 1
+		bus_ok = bus.arterial_only and bus.speed_scale < 1.0 and near_bus <= 1 and no_second
+		bus.queue_free()
+	_check(bus_ok and int(Data.vehicle("ambulance").get("traffic_weight", 0)) == 3 \
+		and int(Data.vehicle("bus").get("traffic_weight", 0)) == 2, "traffic_ambulance_bus")
+	await _shot("traffic_bus")
+
+	# ---- 90° 视觉吸附（3° 回差）
+	var sv: Vehicle = game.spawner.spawn_vehicle("sedan", game.city.nearest_road_point(s.global_position), 0.0)
+	sv.rotation = deg_to_rad(60.0)
+	await _wait(0.45)
+	var a1: float = sv.visual_angle()
+	sv.rotation = deg_to_rad(44.0)
+	await _wait(0.35)
+	var a2: float = sv.visual_angle()
+	sv.rotation = deg_to_rad(20.0)
+	await _wait(0.35)
+	var a3: float = sv.visual_angle()
+	_check(absf(a1 - PI * 0.5) < 0.01 and absf(a2 - PI * 0.5) < 0.01 and absf(a3) < 0.01,
+		"vehicle_visual_snap")
+	sv.queue_free()
+	await _wait(0.2)
 
 	# ---- 采集任务（包裹生成 / 完成）
 	var amb := Data.mission_by_id("amb_drop")
@@ -396,6 +539,26 @@ func run() -> void:
 	_check(not before_avail.is_empty() and not after_avail.is_empty() and not game.missions.has_active(),
 		"mission_abandon_reavailable")
 
+	# ---- 失败指引（无检查点 → 回发布点，面板持久）
+	game.missions.begin(Data.mission_by_id("main_01"), 0)
+	await _wait(0.35)
+	game.missions.fail_mission("timeout")
+	await _wait(0.35)
+	var giver_pos: Vector2 = game.city.poi_pos("poi.garage")
+	var marker_ok: bool = game.marker.active \
+		and game.marker.global_position.distance_to(giver_pos) < 260.0
+	_check(game.missions.state == "failed" and game.hud._result_persistent \
+		and game.hud.result_panel.visible and marker_ok \
+		and game.missions.current_objective() == Loc.t("mission.return_giver"),
+		"mission_fail_guidance")
+	await _shot("mission_failed_guidance")
+	game.hud.hide_mission_failed()
+	await _wait(0.2)
+	game.missions.begin(Data.mission_by_id("amb_drop"), 0)
+	await _wait(0.2)
+	game.missions.abandon()
+	await _wait(0.2)
+
 	# ---- 被捕
 	game.missions.abandon()
 	await _wait(0.3)
@@ -418,6 +581,24 @@ func run() -> void:
 	await _shot("3stars")
 	Game.set_wanted(0)
 	Game.start_protection(30.0)
+
+	# ---- 任务中被捕：立即停止计时，释放后以 arrest 失败
+	Game.mission_state["main_index"] = 1
+	Game.mission_state["completed"] = ["main_01"]
+	game.missions.begin(Data.mission_by_id("main_02"), 2)
+	await _wait(0.4)
+	var remain_before: float = game.missions.current_time_left()
+	Game.money = 1000
+	game._begin_arrest()
+	await _wait(0.4)
+	var frozen: bool = game.missions.current_time_left() == remain_before
+	await _wait(3.2)
+	_check(frozen and game.missions.state == "failed" and game.missions.failure_reason == "arrest" \
+		and game.hud._result_persistent and Game.mission_state.get("failure_reason", "") == "arrest" \
+		and Game.wanted == 0, "arrest_fails_mission")
+	await _shot("arrest_fail_mission")
+	game.hud.hide_mission_failed()
+	await _wait(0.3)
 
 	# ---- 拳 / 球棒 / 手雷
 	Game.give_weapon("fist")
@@ -498,6 +679,52 @@ func run() -> void:
 	var m01_done: bool = (Game.mission_state.get("completed", []) as Array).has("main_01")
 	_check(m01_done, "m01_full_playthrough")
 	await _shot("m01_done")
+
+	# ---- M02 五阶段全流程（抢车 → 通缉 → 送车 → 交接）
+	Game.mission_state["main_index"] = maxi(1, int(Game.mission_state.get("main_index", 1)))
+	Game.mission_state["completed"] = (Game.mission_state.get("completed", []) as Array).filter(
+		func(x): return str(x) != "main_02")
+	game.missions.begin(Data.mission_by_id("main_02"), 0)
+	await _wait(0.4)
+	await _shot("m02_start")
+	var guard2 := 0
+	while game.missions.has_active() and guard2 < 80:
+		guard2 += 1
+		var steps2: Array = game.missions.active_mission.get("steps", [])
+		if game.missions.step_index >= steps2.size():
+			break
+		var st2: Dictionary = steps2[game.missions.step_index]
+		match str(st2.get("type", "")):
+			"dialogue":
+				for i in 12:
+					if game.hud.dialog_panel.visible:
+						game.hud.advance_dialog()
+						await _wait(0.16)
+					else:
+						break
+			"goto":
+				if s.vehicle != null:
+					s.vehicle.request_exit()
+					await _wait(0.2)
+				s.global_position = game.missions.current_target_pos() + Vector2(0, 20)
+			"carjack":
+				var cvv: Vehicle = game.missions._vehicle_map.get("target", null)
+				if is_instance_valid(cvv):
+					s.global_position = cvv.global_position + Vector2(0, 40)
+					cvv.request_enter(s)
+			"vehicle_arrive":
+				var tv: Vehicle = game.missions._vehicle_map.get("target", null)
+				if is_instance_valid(tv):
+					if s.vehicle != tv:
+						s.global_position = tv.global_position + Vector2(0, 40)
+						tv.request_enter(s)
+					tv.global_position = game.missions.current_target_pos()
+					tv.speed = 0.0
+		await _wait(0.4)
+	await _wait(1.0)
+	var m02_done: bool = (Game.mission_state.get("completed", []) as Array).has("main_02")
+	_check(m02_done and int(Game.mission_state.get("main_index", 0)) >= 2, "m02_full_playthrough")
+	await _shot("m02_done")
 
 	# ---- 结束
 	await _shot("final")
