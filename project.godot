@@ -1,9 +1,9 @@
-; 《澜港：霓虹罪行》Godot 4.7.2 工程配置
+; 《黑潮市：霓虹罪行》Godot 4.7.2 工程配置
 config_version=5
 
 [application]
 
-config/name="澜港：霓虹罪行"
+config/name="黑潮市：霓虹罪行"
 config/description="2D 俯视角开放世界犯罪沙盒 · 原创设定与素材 · 单机离线"
 config/version="0.1.0"
 run/main_scene="res://scenes/main.tscn"

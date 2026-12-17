@@ -117,7 +117,7 @@ func _add_prop(parent: Node2D, p: Dictionary) -> void:
 		glow.position = pos + Vector2(0, -26)
 		glow.scale = Vector2(1.6, 1.6)
 		glow.modulate = Color(1.0, 0.86, 0.55, 0.0)
-		glow.blend_mode = CanvasItem.BLEND_MODE_ADD
+		Effects.make_additive(glow)
 		glow.z_index = 1
 		parent.add_child(glow)
 		_glows.append(glow)

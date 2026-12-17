@@ -1,0 +1,554 @@
+{
+  "schema_version": 1,
+  "dialogues": [
+    {
+      "id": "dlg_m01_intro",
+      "scene": "cutscene",
+      "skippable": true,
+      "camera": [
+        { "target": "poi_mo_garage", "zoom": 1.2, "duration": 1.2 },
+        { "target": "npc_mo", "zoom": 1.8, "duration": 1.0 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_mo",
+          "portrait": "mo_neutral",
+          "text_key": "dlg.m01.intro.01",
+          "duration": 2.8,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.m01.intro.02",
+          "duration": 2.4,
+          "next": "n3"
+        },
+        {
+          "id": "n3",
+          "speaker": "npc_mo",
+          "portrait": "mo_smile",
+          "text_key": "dlg.m01.intro.03",
+          "duration": 3.0,
+          "next": "n4"
+        },
+        {
+          "id": "n4",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.m01.intro.04",
+          "duration": 2.2,
+          "next": null,
+          "choices": [
+            { "text_key": "dlg.choice.accept", "next": "n5", "set_flag": "m01.accepted" },
+            { "text_key": "dlg.choice.ask_pay", "next": "n6", "set_flag": "m01.asked_pay" }
+          ]
+        },
+        {
+          "id": "n5",
+          "speaker": "npc_mo",
+          "portrait": "mo_neutral",
+          "text_key": "dlg.m01.intro.05",
+          "duration": 2.5,
+          "next": null
+        },
+        {
+          "id": "n6",
+          "speaker": "npc_mo",
+          "portrait": "mo_annoyed",
+          "text_key": "dlg.m01.intro.06",
+          "duration": 2.5,
+          "next": "n5"
+        }
+      ],
+      "on_end": { "set_flags": ["m01.intro_seen"] }
+    },
+    {
+      "id": "dlg_m01_outro",
+      "scene": "cutscene",
+      "skippable": true,
+      "camera": [
+        { "target": "npc_mo", "zoom": 1.8, "duration": 0.8 },
+        { "target": "poi_mo_garage", "zoom": 1.3, "duration": 1.0 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_mo",
+          "portrait": "mo_smile",
+          "text_key": "dlg.m01.outro.01",
+          "duration": 2.6,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.m01.outro.02",
+          "duration": 2.2,
+          "next": "n3"
+        },
+        {
+          "id": "n3",
+          "speaker": "npc_mo",
+          "portrait": "mo_neutral",
+          "text_key": "dlg.m01.outro.03",
+          "duration": 2.8,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["m01.outro_seen"] }
+    },
+    {
+      "id": "dlg_m04_intro",
+      "scene": "cutscene",
+      "skippable": true,
+      "camera": [
+        { "target": "poi_mo_garage", "zoom": 1.4, "duration": 1.0 },
+        { "target": "npc_mo", "zoom": 1.9, "duration": 0.8 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_mo",
+          "portrait": "mo_angry",
+          "text_key": "dlg.m04.intro.01",
+          "duration": 2.6,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.m04.intro.02",
+          "duration": 2.2,
+          "next": "n3"
+        },
+        {
+          "id": "n3",
+          "speaker": "npc_mo",
+          "portrait": "mo_neutral",
+          "text_key": "dlg.m04.intro.03",
+          "duration": 2.8,
+          "next": "n4"
+        },
+        {
+          "id": "n4",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.m04.intro.04",
+          "duration": 2.0,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["m04.intro_seen"] }
+    },
+    {
+      "id": "dlg_m04_outro",
+      "scene": "cutscene",
+      "skippable": true,
+      "camera": [
+        { "target": "npc_mo", "zoom": 1.8, "duration": 0.8 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_mo",
+          "portrait": "mo_smile",
+          "text_key": "dlg.m04.outro.01",
+          "duration": 2.6,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.m04.outro.02",
+          "duration": 2.2,
+          "next": "n3"
+        },
+        {
+          "id": "n3",
+          "speaker": "npc_mo",
+          "portrait": "mo_neutral",
+          "text_key": "dlg.m04.outro.03",
+          "duration": 3.0,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["m04.outro_seen"] }
+    },
+    {
+      "id": "dlg_m08_intro",
+      "scene": "cutscene",
+      "skippable": true,
+      "camera": [
+        { "target": "npc_nika", "zoom": 1.9, "duration": 0.8 },
+        { "target": "road_ring", "zoom": 1.1, "duration": 1.2 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_nika",
+          "portrait": "nika_smirk",
+          "text_key": "dlg.m08.intro.01",
+          "duration": 2.6,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.m08.intro.02",
+          "duration": 2.2,
+          "next": "n3"
+        },
+        {
+          "id": "n3",
+          "speaker": "npc_nika",
+          "portrait": "nika_neutral",
+          "text_key": "dlg.m08.intro.03",
+          "duration": 3.0,
+          "next": "n4"
+        },
+        {
+          "id": "n4",
+          "speaker": "npc_mo",
+          "portrait": "mo_neutral",
+          "text_key": "dlg.m08.intro.04",
+          "duration": 2.4,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["m08.intro_seen"] }
+    },
+    {
+      "id": "dlg_m08_outro",
+      "scene": "cutscene",
+      "skippable": true,
+      "camera": [
+        { "target": "poi_southport_coldstore", "zoom": 1.3, "duration": 1.0 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_mo",
+          "portrait": "mo_smile",
+          "text_key": "dlg.m08.outro.01",
+          "duration": 2.4,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_nika",
+          "portrait": "nika_smirk",
+          "text_key": "dlg.m08.outro.02",
+          "duration": 2.4,
+          "next": "n3"
+        },
+        {
+          "id": "n3",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.m08.outro.03",
+          "duration": 2.0,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["m08.outro_seen"] }
+    },
+    {
+      "id": "dlg_m12_intro",
+      "scene": "phone",
+      "skippable": false,
+      "camera": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_harper",
+          "portrait": "harper_neutral",
+          "text_key": "dlg.m12.intro.01",
+          "duration": 2.6,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.m12.intro.02",
+          "duration": 2.2,
+          "next": "n3"
+        },
+        {
+          "id": "n3",
+          "speaker": "npc_harper",
+          "portrait": "harper_neutral",
+          "text_key": "dlg.m12.intro.03",
+          "duration": 2.8,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["m12.intro_seen"] }
+    },
+    {
+      "id": "dlg_m12_confront",
+      "scene": "cutscene",
+      "skippable": true,
+      "camera": [
+        { "target": "poi_southport_coldstore", "zoom": 1.3, "duration": 1.0 },
+        { "target": "npc_thorne", "zoom": 2.0, "duration": 0.8 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_thorne",
+          "portrait": "thorne_calm",
+          "text_key": "dlg.m12.confront.01",
+          "duration": 3.0,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_angry",
+          "text_key": "dlg.m12.confront.02",
+          "duration": 2.2,
+          "next": "n3"
+        },
+        {
+          "id": "n3",
+          "speaker": "npc_graves",
+          "portrait": "graves_smirk",
+          "text_key": "dlg.m12.confront.03",
+          "duration": 2.6,
+          "next": "n4"
+        },
+        {
+          "id": "n4",
+          "speaker": "npc_harper",
+          "portrait": "harper_angry",
+          "text_key": "dlg.m12.confront.04",
+          "duration": 2.4,
+          "next": "n5"
+        },
+        {
+          "id": "n5",
+          "speaker": "npc_graves",
+          "portrait": "graves_smirk",
+          "text_key": "dlg.m12.confront.05",
+          "duration": 2.0,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["m12.confront_seen"] }
+    },
+    {
+      "id": "dlg_m12_ending_a",
+      "scene": "cutscene",
+      "skippable": false,
+      "camera": [
+        { "target": "npc_thorne", "zoom": 2.0, "duration": 1.0 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_thorne",
+          "portrait": "thorne_afraid",
+          "text_key": "dlg.m12.ending.a.01",
+          "duration": 2.6,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "narrator",
+          "portrait": null,
+          "text_key": "dlg.m12.ending.a.02",
+          "duration": 3.0,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["ending.kill"] }
+    },
+    {
+      "id": "dlg_m12_ending_b",
+      "scene": "cutscene",
+      "skippable": false,
+      "camera": [
+        { "target": "npc_harper", "zoom": 1.9, "duration": 1.0 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_harper",
+          "portrait": "harper_neutral",
+          "text_key": "dlg.m12.ending.b.01",
+          "duration": 2.6,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "narrator",
+          "portrait": null,
+          "text_key": "dlg.m12.ending.b.02",
+          "duration": 3.0,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["ending.hand_over"] }
+    },
+    {
+      "id": "dlg_m12_ending_c",
+      "scene": "cutscene",
+      "skippable": false,
+      "camera": [
+        { "target": "poi_southport_coldstore", "zoom": 1.2, "duration": 1.0 }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_thorne",
+          "portrait": "thorne_calm",
+          "text_key": "dlg.m12.ending.c.01",
+          "duration": 2.6,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "narrator",
+          "portrait": null,
+          "text_key": "dlg.m12.ending.c.02",
+          "duration": 3.0,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["ending.release"] }
+    },
+    {
+      "id": "dlg_s01_intro",
+      "scene": "dialogue",
+      "skippable": true,
+      "camera": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_clerk",
+          "portrait": "clerk_neutral",
+          "text_key": "dlg.s01.intro.01",
+          "duration": 2.2,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.s01.intro.02",
+          "duration": 1.8,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["s01.intro_seen"] }
+    },
+    {
+      "id": "dlg_s01_outro",
+      "scene": "dialogue",
+      "skippable": true,
+      "camera": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_clerk",
+          "portrait": "clerk_smile",
+          "text_key": "dlg.s01.outro.01",
+          "duration": 2.0,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["s01.outro_seen"] }
+    },
+    {
+      "id": "dlg_s05_intro",
+      "scene": "dialogue",
+      "skippable": true,
+      "camera": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_luz",
+          "portrait": "luz_smirk",
+          "text_key": "dlg.s05.intro.01",
+          "duration": 2.4,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.s05.intro.02",
+          "duration": 2.0,
+          "next": "n3"
+        },
+        {
+          "id": "n3",
+          "speaker": "npc_luz",
+          "portrait": "luz_smirk",
+          "text_key": "dlg.s05.intro.03",
+          "duration": 2.2,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["s05.intro_seen"] }
+    },
+    {
+      "id": "dlg_s05_outro",
+      "scene": "dialogue",
+      "skippable": true,
+      "camera": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_luz",
+          "portrait": "luz_smile",
+          "text_key": "dlg.s05.outro.01",
+          "duration": 2.2,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.s05.outro.02",
+          "duration": 1.8,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["s05.outro_seen"] }
+    },
+    {
+      "id": "dlg_r01_outro",
+      "scene": "dialogue",
+      "skippable": true,
+      "camera": [],
+      "nodes": [
+        {
+          "id": "n1",
+          "speaker": "npc_clerk",
+          "portrait": "clerk_afraid",
+          "text_key": "dlg.r01.outro.01",
+          "duration": 2.2,
+          "next": "n2"
+        },
+        {
+          "id": "n2",
+          "speaker": "npc_kyle",
+          "portrait": "kyle_neutral",
+          "text_key": "dlg.r01.outro.02",
+          "duration": 1.8,
+          "next": null
+        }
+      ],
+      "on_end": { "set_flags": ["r01.outro_seen"] }
+    }
+  ]
+}

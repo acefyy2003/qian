@@ -116,6 +116,7 @@ func _menu_button(key: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = Loc.t(key)
 	b.custom_minimum_size = Vector2(420, 58)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 26)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(cb)

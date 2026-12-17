@@ -228,11 +228,11 @@ func _draw_status(vp: Vector2) -> void:
 			Color(0.9, 0.95, 1, 0.9))
 	# 金钱
 	var money_text := "$%s" % _thousands(Game.money)
-	painter.draw_string(font, Vector2(vp.x - 420, 66), money_text, HORIZONTAL_ALIGNMENT_RIGHT, 380, 38,
+	painter.draw_string(font, Vector2(vp.x - 420, 58), money_text, HORIZONTAL_ALIGNMENT_RIGHT, 380, 38,
 		Color(0.55, 0.92, 0.6))
 	# 通缉星级
 	for i in 5:
-		var star_pos := Vector2(vp.x - 330 + i * 58, 92)
+		var star_pos := Vector2(vp.x - 330 + i * 58, 104)
 		var filled := i < Game.wanted
 		var alpha := 1.0 if filled else 0.22
 		if filled and _wanted_pulse > 0.01:
@@ -527,9 +527,10 @@ func show_dialog(lines: Array, on_done: Callable) -> void:
 
 func _show_dialog_line() -> void:
 	if _dialog_idx >= _dialog_lines.size():
+		var cb := _dialog_cb
 		hide_dialog()
-		if _dialog_cb.is_valid():
-			_dialog_cb.call()
+		if cb.is_valid():
+			cb.call()
 		return
 	var raw := str(_dialog_lines[_dialog_idx])
 	var parts := raw.split("|", false, 1)

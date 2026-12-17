@@ -99,7 +99,7 @@ func _make_light(tex: Texture2D, pos: Vector2) -> Sprite2D:
 	s.position = pos
 	s.scale = Vector2(0.55, 0.55)
 	s.modulate = Color(1.0, 0.93, 0.7, 0.0)
-	s.blend_mode = CanvasItem.BLEND_MODE_ADD
+	Effects.make_additive(s)
 	s.z_index = 2
 	add_child(s)
 	return s
@@ -252,7 +252,7 @@ func _on_hit_body(body: Node) -> void:
 	var ped := body as Pedestrian
 	if ped.dead:
 		return
-	if absf(speed) < 180.0:
+	if absf(speed) < 250.0:
 		return
 	var now := Time.get_ticks_msec()
 	if _hit_cd.has(ped.get_instance_id()) and now - int(_hit_cd[ped.get_instance_id()]) < 900:

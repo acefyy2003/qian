@@ -3,6 +3,7 @@ extends Node2D
 ## 构建城市实体：地面 TileMapLayer、建筑、碰撞、分块道具。
 
 const TILES_PATH := "res://assets/art/tiles.png"
+const BUILDING_SCRIPT := preload("res://scripts/world/building_node.gd")
 const ATLAS_COLS := 8
 
 var city: CityData
@@ -57,10 +58,8 @@ func _build_buildings() -> void:
 	building_root.name = "Buildings"
 	building_root.z_index = -2
 	add_child(building_root)
-	var script := load("res://scripts/world/building_node.gd")
 	for b in city.buildings:
-		var node := Node2D.new()
-		node.set_script(script)
+		var node = BUILDING_SCRIPT.new()
 		var data: Dictionary = b.duplicate()
 		if str(b.get("poi", "")) != "":
 			var pid := str(b["poi"])

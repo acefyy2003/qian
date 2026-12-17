@@ -49,7 +49,7 @@ func _ready() -> void:
 	glow.texture = preload("res://assets/art/glow.png")
 	glow.scale = Vector2(0.35, 0.35)
 	glow.modulate = Color(1.0, 0.9, 0.55, 0.35)
-	glow.blend_mode = CanvasItem.BLEND_MODE_ADD
+	Effects.make_additive(glow)
 	glow.z_index = 2
 	add_child(glow)
 	_base_y = 0.0

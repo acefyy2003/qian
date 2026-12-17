@@ -32,6 +32,7 @@ var _shoot_flash := 0.0
 var _stuck := 0.0
 var in_vehicle := false
 var variant := 0
+var killed_by_player := false
 
 
 func _ready() -> void:
@@ -337,6 +338,8 @@ func on_gunfire(pos: Vector2) -> void:
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, source = null) -> void:
 	if dead:
 		return
+	if source is Player:
+		killed_by_player = true
 	health -= amount
 	Effects.instance.blood(global_position, dir)
 	Audio.sfx_at("hit", global_position, -6.0, 1.1)
@@ -359,16 +362,17 @@ func _die(source = null) -> void:
 	sprite.rotation += PI * 0.5
 	sprite.modulate = Color(0.65, 0.55, 0.55)
 	Effects.instance.blood(global_position, Vector2.ZERO)
-	Game.stats["kills"] = int(Game.stats.get("kills", 0)) + 1
-	match faction:
-		"cop", "swat":
-			Game.add_wanted(2)
-			Game.say(Loc.t("notify.cop_killed"), Cfg.RED)
-		"civilian":
-			Game.add_wanted(1)
-		"gang", "robber":
-			if randf() < 0.5:
-				_drop_cash()
+	if killed_by_player:
+		Game.stats["kills"] = int(Game.stats.get("kills", 0)) + 1
+		match faction:
+			"cop", "swat":
+				Game.add_wanted(2)
+				Game.say(Loc.t("notify.cop_killed"), Cfg.RED)
+			"civilian":
+				Game.add_wanted(1)
+	if faction == "gang" or faction == "robber":
+		if randf() < 0.5:
+			_drop_cash()
 	died.emit(self)
 	var tw := create_tween()
 	tw.tween_interval(10.0)

@@ -105,7 +105,7 @@ func _build_theme() -> void:
 	ui_theme.set_stylebox("panel", "Panel", panel)
 	ui_theme.set_stylebox("panel", "PanelContainer", panel)
 
-	ui_theme.set_stylebox("normal", "Button", _stylebox(Color(0.1, 0.12, 0.15, 0.95), Color(0.3, 0.34, 0.4), 2, 6))
+	ui_theme.set_stylebox("normal", "Button", _stylebox(Color(0.1, 0.12, 0.16, 1.0), Color(0.32, 0.37, 0.44), 2, 6))
 	ui_theme.set_stylebox("hover", "Button", _stylebox(Color(0.16, 0.19, 0.24, 0.98), ACCENT, 2, 6))
 	ui_theme.set_stylebox("pressed", "Button", _stylebox(Color(0.22, 0.18, 0.08, 1.0), ACCENT, 2, 6))
 	ui_theme.set_stylebox("focus", "Button", _stylebox(Color(0, 0, 0, 0), ACCENT_DIM, 2, 6))

@@ -73,7 +73,7 @@ func _ai_controls(delta: float) -> void:
 
 	# 前方障碍
 	var space := get_world_2d().direct_space_state
-	var q := PhysicsRayQueryParameters2D.create(global_position, global_position + forward * 130.0, 1 | 2 | 4)
+	var q := PhysicsRayQueryParameters2D.create(global_position, global_position + forward * 130.0, 1 | 2 | 4 | 8)
 	q.exclude = [get_rid()]
 	var res := space.intersect_ray(q)
 	if not res.is_empty():

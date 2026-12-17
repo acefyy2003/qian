@@ -528,7 +528,7 @@ func _generate_pois(json: Dictionary) -> void:
 				})
 	var start_poi := str(json.get("start", {}).get("poi", "poi.safehouse_start"))
 	if pois.has(start_poi):
-		spawn_pos = pois[start_poi]["pos"] + Vector2(0, 48)
+		spawn_pos = pois[start_poi]["pos"] + Vector2(0, 22)
 	else:
 		spawn_pos = bounds.get_center()
 

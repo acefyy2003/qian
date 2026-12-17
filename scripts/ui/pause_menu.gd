@@ -76,6 +76,7 @@ func _button(key: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = Loc.t(key)
 	b.custom_minimum_size = Vector2(380, 54)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(func() -> void:
 		Audio.sfx("ui_click", -8.0)

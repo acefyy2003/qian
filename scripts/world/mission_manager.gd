@@ -193,7 +193,7 @@ func _begin_step(resume: bool = false) -> void:
 				_pickups.append(pk)
 		"steal":
 			var vid := str(st.get("vehicle", "sports"))
-			var pos := target + Vector2(0, 90)
+			var pos := city.nearest_road_point(target) + Vector2(0, 24)
 			_spawned_vehicle = spawner.spawn_vehicle(vid, pos, PI)
 			_spawned_vehicle.paper_driver = false
 	if str(st.get("type", "")) == "goto" or str(st.get("type", "")) == "talk":

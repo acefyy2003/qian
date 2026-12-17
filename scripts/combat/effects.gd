@@ -20,6 +20,12 @@ func _ready() -> void:
 	y_sort_enabled = false
 
 
+static func make_additive(ci: CanvasItem) -> void:
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	ci.material = m
+
+
 static func get_effects() -> Effects:
 	return instance
 
@@ -54,7 +60,7 @@ func muzzle(pos: Vector2, dir: Vector2, scale_mul: float = 1.0) -> void:
 	s.rotation = dir.angle() + PI * 0.5
 	s.scale = Vector2.ONE * scale_mul
 	s.z_index = 8
-	s.blend_mode = CanvasItem.BLEND_MODE_ADD
+	Effects.make_additive(s)
 	add_child(s)
 	var tw := create_tween()
 	tw.tween_property(s, "scale", Vector2.ONE * scale_mul * 1.5, 0.05)
@@ -121,7 +127,7 @@ func explosion(pos: Vector2) -> void:
 	flash.texture = GLOW_RED
 	flash.position = pos
 	flash.scale = Vector2(0.6, 0.6)
-	flash.blend_mode = CanvasItem.BLEND_MODE_ADD
+	Effects.make_additive(flash)
 	flash.z_index = 9
 	add_child(flash)
 	var tw := create_tween()
@@ -156,7 +162,7 @@ func fire_glow(pos: Vector2) -> void:
 	s.texture = GLOW_RED
 	s.position = pos + Vector2(0, -6)
 	s.scale = Vector2(0.4, 0.4)
-	s.blend_mode = CanvasItem.BLEND_MODE_ADD
+	Effects.make_additive(s)
 	s.z_index = 6
 	add_child(s)
 	var tw := create_tween()

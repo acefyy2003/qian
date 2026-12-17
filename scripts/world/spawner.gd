@@ -203,15 +203,7 @@ func _spawn_ped_near() -> void:
 	if candidates.is_empty():
 		return
 	var pos: Vector2 = candidates[rng.randi() % candidates.size()]
-	var faction := "civilian"
-	var roll := rng.randf()
-	if roll < 0.06:
-		faction = "gang"
-	elif roll < 0.09:
-		faction = "cop"
-	if faction == "cop" and Game.wanted == 0:
-		faction = "civilian"
-	spawn_ped(faction, pos, pos)
+	spawn_ped("civilian", pos, pos)
 
 
 func spawn_ped(faction: String, pos: Vector2, anchor: Vector2 = Vector2.ZERO) -> Pedestrian:

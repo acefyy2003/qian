@@ -97,7 +97,7 @@ func _ready() -> void:
 	add_child(pause_menu)
 	pause_menu.resume_requested.connect(_resume)
 	pause_menu.save_requested.connect(_quick_save)
-	pause_menu.load_requested.connect(func() -> void: reload_requested.emit())
+	pause_menu.load_requested.connect(_quick_load)
 	pause_menu.menu_requested.connect(_to_menu)
 
 	player.interact_pressed.connect(_on_interact)
@@ -228,6 +228,11 @@ func _open_pause() -> void:
 
 func _resume() -> void:
 	pause_menu.close()
+
+
+func _quick_load() -> void:
+	if Game.load_game(0):
+		reload_requested.emit()
 
 
 func _quick_save() -> void:

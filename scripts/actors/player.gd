@@ -297,6 +297,8 @@ func exit_vehicle(v: Vehicle, exit_pos: Vector2) -> void:
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _source = null) -> void:
 	if dead or amount <= 0.0:
 		return
+	if OS.is_debug_build():
+		print("[DMG] ", amount, " from ", _source, " at ", global_position)
 	Game.damage_player(amount)
 	damaged.emit(amount)
 	Effects.instance.blood(global_position, dir)

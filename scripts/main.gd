@@ -7,6 +7,18 @@ var game: Node2D
 
 func _ready() -> void:
 	randomize()
+	var args := OS.get_cmdline_args()
+	if "--smoke" in args or "--smoke" in OS.get_cmdline_user_args():
+		show_menu()
+		var runner := preload("res://scripts/test/smoke_runner.gd").new()
+		runner.name = "SmokeRunner"
+		add_child(runner)
+		await get_tree().process_frame
+		runner.run()
+		return
+	if "--autostart" in args or "--autostart" in OS.get_cmdline_user_args():
+		_start_new()
+		return
 	show_menu()
 
 

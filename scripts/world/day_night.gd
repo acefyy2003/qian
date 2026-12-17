@@ -6,19 +6,19 @@ signal clock_changed(hour: float)
 
 const DAY_LENGTH := 900.0
 const KEYS := [
-	{"h": 0.0, "c": Color(0.16, 0.19, 0.34)},
-	{"h": 5.0, "c": Color(0.24, 0.27, 0.43)},
+	{"h": 0.0, "c": Color(0.24, 0.27, 0.42)},
+	{"h": 5.0, "c": Color(0.3, 0.33, 0.48)},
 	{"h": 6.3, "c": Color(0.78, 0.63, 0.58)},
 	{"h": 7.6, "c": Color(0.98, 0.96, 0.9)},
 	{"h": 12.0, "c": Color(1.0, 1.0, 1.0)},
 	{"h": 17.4, "c": Color(1.0, 0.95, 0.86)},
 	{"h": 18.8, "c": Color(0.9, 0.62, 0.5)},
-	{"h": 20.2, "c": Color(0.42, 0.38, 0.55)},
-	{"h": 22.0, "c": Color(0.2, 0.22, 0.37)},
-	{"h": 24.0, "c": Color(0.16, 0.19, 0.34)},
+	{"h": 20.2, "c": Color(0.5, 0.46, 0.62)},
+	{"h": 22.0, "c": Color(0.28, 0.3, 0.46)},
+	{"h": 24.0, "c": Color(0.24, 0.27, 0.42)},
 ]
 
-var modulate: CanvasModulate
+var tint: CanvasModulate
 var hour := 19.5
 var time_scale := 1.0
 var paused := false
@@ -27,9 +27,9 @@ var _last_emit := -1.0
 
 func setup(start_hour: float) -> void:
 	hour = start_hour
-	modulate = CanvasModulate.new()
-	modulate.name = "Tint"
-	add_child(modulate)
+	tint = CanvasModulate.new()
+	tint.name = "Tint"
+	add_child(tint)
 	Game.night_factor = night_amount()
 	_apply()
 
@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 
 func _apply() -> void:
 	var c := _color_at(hour)
-	modulate.color = c
+	tint.color = c
 	Game.time_of_day = hour
 	Game.night_factor = night_amount()
 	var chunk := get_tree().get_first_node_in_group("chunk_manager")

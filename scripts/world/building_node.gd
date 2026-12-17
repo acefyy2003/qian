@@ -1,3 +1,4 @@
+class_name BuildingNode
 extends Node2D
 ## 单栋建筑：绘制屋顶、阴影、细节与招牌。
 
@@ -50,7 +51,7 @@ func _draw() -> void:
 					Vector2(inner.size.x * 0.6, inner.size.y * 0.24)), Color(0.3, 0.24, 0.2, 0.55))
 			"neon":
 				draw_rect(inner, col.darkened(0.12))
-				var neon_col := [Color(0.95, 0.25, 0.75), Color(0.25, 0.9, 0.95), Color(0.95, 0.7, 0.25)][rng.randi() % 3]
+				var neon_col: Color = [Color(0.95, 0.25, 0.75), Color(0.25, 0.9, 0.95), Color(0.95, 0.7, 0.25)][rng.randi() % 3]
 				draw_rect(Rect2(inner.position, Vector2(inner.size.x, 3)), neon_col)
 				draw_rect(Rect2(inner.position + Vector2(0, inner.size.y - 3), Vector2(inner.size.x, 3)), neon_col.darkened(0.2))
 			"docks":

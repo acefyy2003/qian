@@ -1,0 +1,889 @@
+{
+  "schema_version": 1,
+  "missions": [
+    {
+      "id": "m01_homecoming",
+      "type": "main",
+      "act": 1,
+      "title_key": "mission.m01.title",
+      "summary_key": "mission.m01.summary",
+      "giver": "npc_mo",
+      "repeatable": false,
+      "cooldown_minutes": 0,
+      "prerequisites": {
+        "flags_all": [],
+        "flags_none": [],
+        "missions_all": [],
+        "min_wanted": 0,
+        "max_wanted": 0,
+        "time_of_day": null
+      },
+      "start": {
+        "trigger": "auto",
+        "position": [252.0, 560.0],
+        "radius": 3.0,
+        "marker_icon": "mission_main"
+      },
+      "stages": [
+        {
+          "id": "s1",
+          "type": "goto",
+          "objective_key": "mission.m01.s1",
+          "checkpoint": false,
+          "marker": { "position": [252.0, 556.0], "radius": 2.0, "icon": "goto" },
+          "params": { "radius": 2.0 },
+          "time_limit": null,
+          "on_enter": { "tutorial": "movement" },
+          "next": "s2"
+        },
+        {
+          "id": "s2",
+          "type": "goto",
+          "objective_key": "mission.m01.s2",
+          "checkpoint": false,
+          "marker": { "position": [210.0, 520.0], "radius": 3.0, "icon": "goto" },
+          "params": { "radius": 3.0 },
+          "time_limit": 300,
+          "next": "s3"
+        },
+        {
+          "id": "s3",
+          "type": "dialogue",
+          "objective_key": "mission.m01.s3",
+          "checkpoint": true,
+          "marker": { "position": [210.0, 520.0], "radius": 3.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_m01_intro", "auto": false },
+          "time_limit": null,
+          "on_complete": { "set_flags": ["mission.m01.met_mo"] },
+          "next": "s4"
+        },
+        {
+          "id": "s4",
+          "type": "vehicle_enter",
+          "objective_key": "mission.m01.s4",
+          "checkpoint": true,
+          "marker": { "position": [206.0, 516.0], "radius": 3.0, "icon": "vehicle" },
+          "params": { "vehicle_id": "veh_m01_mo_car", "seat": "driver" },
+          "time_limit": null,
+          "next": "s5"
+        },
+        {
+          "id": "s5",
+          "type": "vehicle_arrive",
+          "objective_key": "mission.m01.s5",
+          "checkpoint": false,
+          "marker": { "position": [780.0, 240.0], "radius": 6.0, "icon": "goto" },
+          "params": { "position": [780.0, 240.0], "radius": 6.0, "vehicle_id": "veh_m01_mo_car", "stop_time": 1.0 },
+          "time_limit": 360,
+          "next": "s6"
+        },
+        {
+          "id": "s6",
+          "type": "interact",
+          "objective_key": "mission.m01.s6",
+          "checkpoint": true,
+          "marker": { "position": [780.0, 240.0], "radius": 3.0, "icon": "interact" },
+          "params": { "position": [780.0, 240.0], "radius": 3.0, "duration": 1.5 },
+          "time_limit": null,
+          "on_complete": { "spawn": "veh_m01_old_car" },
+          "next": "s7"
+        },
+        {
+          "id": "s7",
+          "type": "vehicle_arrive",
+          "objective_key": "mission.m01.s7",
+          "checkpoint": false,
+          "marker": { "position": [210.0, 520.0], "radius": 6.0, "icon": "goto" },
+          "params": { "position": [210.0, 520.0], "radius": 6.0, "vehicle_id": "veh_m01_old_car", "stop_time": 1.0 },
+          "time_limit": 600,
+          "next": "s8"
+        },
+        {
+          "id": "s8",
+          "type": "dialogue",
+          "objective_key": "mission.m01.s8",
+          "checkpoint": false,
+          "marker": { "position": [210.0, 520.0], "radius": 3.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_m01_outro", "auto": false },
+          "time_limit": null,
+          "next": null
+        }
+      ],
+      "fail": {
+        "conditions": ["player_dead", "vehicle_destroyed:veh_m01_old_car"],
+        "retry_checkpoint": "s4",
+        "penalty": { "cash": 0 }
+      },
+      "rewards": {
+        "cash": 300,
+        "items": [],
+        "unlocks": ["m02_first_job"],
+        "flags": ["mission.m01.done"],
+        "respect": { "oldtown": 1 }
+      },
+      "dialogues": { "intro": "dlg_m01_intro", "outro": "dlg_m01_outro" }
+    },
+    {
+      "id": "m04_dockside_heat",
+      "type": "main",
+      "act": 1,
+      "title_key": "mission.m04.title",
+      "summary_key": "mission.m04.summary",
+      "giver": "npc_mo",
+      "repeatable": false,
+      "cooldown_minutes": 0,
+      "prerequisites": {
+        "flags_all": ["mission.m03.done"],
+        "flags_none": [],
+        "missions_all": ["m03_clean_ride"],
+        "min_wanted": 0,
+        "max_wanted": 2,
+        "time_of_day": null
+      },
+      "start": {
+        "trigger": "marker",
+        "position": [210.0, 520.0],
+        "radius": 3.0,
+        "marker_icon": "mission_main"
+      },
+      "stages": [
+        {
+          "id": "s1",
+          "type": "dialogue",
+          "objective_key": "mission.m04.s1",
+          "checkpoint": true,
+          "marker": { "position": [210.0, 520.0], "radius": 3.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_m04_intro", "auto": false },
+          "time_limit": null,
+          "on_complete": { "give": { "weapon": "wpn_pistol_m9", "ammo": 24 } },
+          "next": "s2"
+        },
+        {
+          "id": "s2",
+          "type": "vehicle_arrive",
+          "objective_key": "mission.m04.s2",
+          "checkpoint": true,
+          "marker": { "position": [1140.0, 470.0], "radius": 12.0, "icon": "goto" },
+          "params": { "position": [1140.0, 470.0], "radius": 12.0, "vehicle_id": null, "stop_time": 0.0 },
+          "time_limit": 480,
+          "next": "s3"
+        },
+        {
+          "id": "s3",
+          "type": "kill_all",
+          "objective_key": "mission.m04.s3",
+          "checkpoint": false,
+          "marker": { "position": [1140.0, 470.0], "radius": 25.0, "icon": "combat" },
+          "params": { "position": [1140.0, 470.0], "radius": 25.0, "spawn_table": "m04_yard", "count": 4 },
+          "time_limit": null,
+          "next": "s4"
+        },
+        {
+          "id": "s4",
+          "type": "enter_area",
+          "objective_key": "mission.m04.s4",
+          "checkpoint": true,
+          "marker": { "position": [1140.0, 470.0], "radius": 3.0, "icon": "enter" },
+          "params": { "door": [1140.0, 470.0], "interior": "int_warehouse" },
+          "time_limit": null,
+          "next": "s5"
+        },
+        {
+          "id": "s5",
+          "type": "kill_all",
+          "objective_key": "mission.m04.s5",
+          "checkpoint": false,
+          "marker": { "position": [1142.0, 472.0], "radius": 30.0, "icon": "combat" },
+          "params": { "position": [1142.0, 472.0], "radius": 30.0, "spawn_table": "m04_interior", "count": 6 },
+          "time_limit": null,
+          "next": "s6"
+        },
+        {
+          "id": "s6",
+          "type": "interact",
+          "objective_key": "mission.m04.s6",
+          "checkpoint": false,
+          "marker": { "position": [1142.0, 472.0], "radius": 3.0, "icon": "interact" },
+          "params": { "position": [1142.0, 472.0], "radius": 3.0, "duration": 3.0 },
+          "time_limit": null,
+          "on_complete": { "set_flags": ["mission.m04.cargo_secured"] },
+          "next": "s7"
+        },
+        {
+          "id": "s7",
+          "type": "escape",
+          "objective_key": "mission.m04.s7",
+          "checkpoint": true,
+          "marker": { "position": [210.0, 520.0], "radius": 6.0, "icon": "escape" },
+          "params": { "destination": [210.0, 520.0], "radius": 6.0, "clear_wanted": true, "wanted_stars": 2 },
+          "time_limit": null,
+          "on_enter": { "wanted": 2 },
+          "next": "s8"
+        },
+        {
+          "id": "s8",
+          "type": "dialogue",
+          "objective_key": "mission.m04.s8",
+          "checkpoint": false,
+          "marker": { "position": [210.0, 520.0], "radius": 3.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_m04_outro", "auto": false },
+          "time_limit": null,
+          "next": null
+        }
+      ],
+      "fail": {
+        "conditions": ["player_dead", "evidence_destroyed:mission.m04.cargo"],
+        "retry_checkpoint": "s2",
+        "penalty": { "cash": 0 }
+      },
+      "rewards": {
+        "cash": 1500,
+        "items": ["wpn_pistol_m9"],
+        "unlocks": ["m05_collector", "shop_iron_arms_oldtown", "shop_iron_arms_ironport", "shop_iron_arms_beach"],
+        "flags": ["mission.m04.done"],
+        "respect": { "oldtown": 1, "ironport": 1 }
+      },
+      "dialogues": { "intro": "dlg_m04_intro", "outro": "dlg_m04_outro" }
+    },
+    {
+      "id": "m08_freeway_score",
+      "type": "main",
+      "act": 2,
+      "title_key": "mission.m08.title",
+      "summary_key": "mission.m08.summary",
+      "giver": "npc_nika",
+      "repeatable": false,
+      "cooldown_minutes": 0,
+      "prerequisites": {
+        "flags_all": ["mission.m07.done"],
+        "flags_none": [],
+        "missions_all": ["m07_inside_man"],
+        "min_wanted": 0,
+        "max_wanted": 0,
+        "time_of_day": "18:00-23:59"
+      },
+      "start": {
+        "trigger": "marker",
+        "position": [1216.0, 600.0],
+        "radius": 6.0,
+        "marker_icon": "mission_main"
+      },
+      "stages": [
+        {
+          "id": "s1",
+          "type": "goto",
+          "objective_key": "mission.m08.s1",
+          "checkpoint": false,
+          "marker": { "position": [1216.0, 600.0], "radius": 6.0, "icon": "goto" },
+          "params": { "radius": 6.0 },
+          "time_limit": 480,
+          "next": "s2"
+        },
+        {
+          "id": "s2",
+          "type": "dialogue",
+          "objective_key": "mission.m08.s2",
+          "checkpoint": true,
+          "marker": { "position": [1216.0, 600.0], "radius": 6.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_m08_intro", "auto": false },
+          "time_limit": null,
+          "next": "s3"
+        },
+        {
+          "id": "s3",
+          "type": "chase",
+          "objective_key": "mission.m08.s3",
+          "checkpoint": true,
+          "marker": { "position": [1000.0, 1216.0], "radius": 20.0, "icon": "chase" },
+          "params": { "target_vehicle": "veh_m08_truck", "max_distance": 15.0, "lose_distance": 150.0, "lose_time": 15.0, "route": "ring_south" },
+          "time_limit": 240,
+          "next": "s4"
+        },
+        {
+          "id": "s4",
+          "type": "disable",
+          "objective_key": "mission.m08.s4",
+          "checkpoint": false,
+          "marker": { "position": [1000.0, 1216.0], "radius": 20.0, "icon": "combat" },
+          "params": { "target_vehicle": "veh_m08_truck", "hp_threshold": 120 },
+          "time_limit": null,
+          "next": "s5"
+        },
+        {
+          "id": "s5",
+          "type": "kill_all",
+          "objective_key": "mission.m08.s5",
+          "checkpoint": true,
+          "marker": { "position": [1000.0, 1216.0], "radius": 30.0, "icon": "combat" },
+          "params": { "position": [1000.0, 1216.0], "radius": 30.0, "spawn_table": "m08_guards", "count": 8 },
+          "time_limit": null,
+          "next": "s6"
+        },
+        {
+          "id": "s6",
+          "type": "interact",
+          "objective_key": "mission.m08.s6",
+          "checkpoint": false,
+          "marker": { "position": [1000.0, 1216.0], "radius": 4.0, "icon": "interact" },
+          "params": { "position": [1000.0, 1216.0], "radius": 4.0, "duration": 4.5, "count": 3 },
+          "time_limit": 90,
+          "on_complete": { "set_flags": ["mission.m08.bags_taken"] },
+          "next": "s7"
+        },
+        {
+          "id": "s7",
+          "type": "escape",
+          "objective_key": "mission.m08.s7",
+          "checkpoint": true,
+          "marker": { "position": [1100.0, 1120.0], "radius": 8.0, "icon": "escape" },
+          "params": { "destination": [1100.0, 1120.0], "radius": 8.0, "clear_wanted": true, "wanted_stars": 3 },
+          "time_limit": null,
+          "on_enter": { "wanted": 3 },
+          "next": "s8"
+        },
+        {
+          "id": "s8",
+          "type": "dialogue",
+          "objective_key": "mission.m08.s8",
+          "checkpoint": false,
+          "marker": { "position": [1100.0, 1120.0], "radius": 4.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_m08_outro", "auto": false },
+          "time_limit": null,
+          "next": null
+        }
+      ],
+      "fail": {
+        "conditions": ["player_dead", "npc_dead:npc_mo", "target_escaped:veh_m08_truck"],
+        "retry_checkpoint": "s3",
+        "penalty": { "cash": 0 }
+      },
+      "rewards": {
+        "cash": 4000,
+        "items": [],
+        "unlocks": ["m09_betrayal", "upgrade_engine_2", "upgrade_brake_2", "upgrade_tire_2", "upgrade_nitro"],
+        "flags": ["mission.m08.done"],
+        "respect": { "ironport": 1, "southport": 1 }
+      },
+      "bonus": [
+        { "id": "bags", "condition": "flag:mission.m08.bags_taken", "cash": 1500 },
+        { "id": "no_civilian_deaths", "condition": "stat:civilians_killed=0", "cash": 1000 }
+      ],
+      "dialogues": { "intro": "dlg_m08_intro", "outro": "dlg_m08_outro" }
+    },
+    {
+      "id": "m12_last_ride",
+      "type": "main",
+      "act": 3,
+      "title_key": "mission.m12.title",
+      "summary_key": "mission.m12.summary",
+      "giver": "npc_harper",
+      "repeatable": false,
+      "cooldown_minutes": 0,
+      "prerequisites": {
+        "flags_all": ["mission.m11.done"],
+        "flags_none": [],
+        "missions_all": ["m11_crown_of_glass"],
+        "min_wanted": 0,
+        "max_wanted": 0,
+        "time_of_day": "20:00-23:59"
+      },
+      "start": {
+        "trigger": "marker",
+        "position": [1100.0, 1120.0],
+        "radius": 10.0,
+        "marker_icon": "mission_main"
+      },
+      "stages": [
+        {
+          "id": "s1",
+          "type": "dialogue",
+          "objective_key": "mission.m12.s1",
+          "checkpoint": true,
+          "marker": { "position": [1100.0, 1120.0], "radius": 10.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_m12_intro", "auto": true },
+          "time_limit": null,
+          "next": "s2"
+        },
+        {
+          "id": "s2",
+          "type": "vehicle_arrive",
+          "objective_key": "mission.m12.s2",
+          "checkpoint": false,
+          "marker": { "position": [1100.0, 1120.0], "radius": 10.0, "icon": "goto" },
+          "params": { "position": [1100.0, 1120.0], "radius": 10.0, "vehicle_id": null, "stop_time": 0.0 },
+          "time_limit": 480,
+          "next": "s3"
+        },
+        {
+          "id": "s3",
+          "type": "kill_all",
+          "objective_key": "mission.m12.s3",
+          "checkpoint": true,
+          "marker": { "position": [1100.0, 1120.0], "radius": 35.0, "icon": "combat" },
+          "params": { "position": [1100.0, 1120.0], "radius": 35.0, "spawn_table": "m12_exterior", "count": 10 },
+          "time_limit": null,
+          "next": "s4"
+        },
+        {
+          "id": "s4",
+          "type": "enter_area",
+          "objective_key": "mission.m12.s4",
+          "checkpoint": false,
+          "marker": { "position": [1100.0, 1120.0], "radius": 3.0, "icon": "enter" },
+          "params": { "door": [1100.0, 1120.0], "interior": "int_coldstore" },
+          "time_limit": null,
+          "next": "s5"
+        },
+        {
+          "id": "s5",
+          "type": "dialogue",
+          "objective_key": "mission.m12.s5",
+          "checkpoint": true,
+          "marker": { "position": [1104.0, 1124.0], "radius": 4.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_m12_confront", "auto": false },
+          "time_limit": null,
+          "next": "s6"
+        },
+        {
+          "id": "s6",
+          "type": "boss",
+          "objective_key": "mission.m12.s6",
+          "checkpoint": true,
+          "marker": { "position": [1104.0, 1124.0], "radius": 8.0, "icon": "boss" },
+          "params": { "npc_id": "npc_graves", "hp": 400, "armor": 100, "phases": 2, "guards": 6 },
+          "time_limit": null,
+          "next": "s7"
+        },
+        {
+          "id": "s7",
+          "type": "choice",
+          "objective_key": "mission.m12.s7",
+          "checkpoint": false,
+          "marker": { "position": [1104.0, 1124.0], "radius": 4.0, "icon": "choice" },
+          "params": {
+            "options": [
+              { "id": "kill", "text_key": "mission.m12.choice.kill", "set_flag": "m12.ending.kill" },
+              { "id": "hand_over", "text_key": "mission.m12.choice.hand_over", "set_flag": "m12.ending.hand_over" },
+              { "id": "release", "text_key": "mission.m12.choice.release", "set_flag": "m12.ending.release" }
+            ]
+          },
+          "time_limit": null,
+          "next": "s8"
+        },
+        {
+          "id": "s8",
+          "type": "escape",
+          "objective_key": "mission.m12.s8",
+          "checkpoint": true,
+          "marker": { "position": [210.0, 520.0], "radius": 6.0, "icon": "escape" },
+          "params": { "destination": [210.0, 520.0], "radius": 6.0, "clear_wanted": true, "wanted_stars": 5 },
+          "time_limit": null,
+          "on_enter": { "wanted": 5 },
+          "next": "s9"
+        },
+        {
+          "id": "s9",
+          "type": "cutscene",
+          "objective_key": "mission.m12.s9",
+          "checkpoint": false,
+          "marker": { "position": [210.0, 520.0], "radius": 6.0, "icon": "cutscene" },
+          "params": {
+            "dialogue_id": "dlg_m12_ending_b",
+            "dialogue_map": {
+              "m12.ending.kill": "dlg_m12_ending_a",
+              "m12.ending.hand_over": "dlg_m12_ending_b",
+              "m12.ending.release": "dlg_m12_ending_c"
+            },
+            "auto": true
+          },
+          "time_limit": null,
+          "next": null
+        }
+      ],
+      "fail": {
+        "conditions": ["player_dead", "npc_dead:npc_harper", "evidence_destroyed:item_ledger"],
+        "retry_checkpoint": "s3",
+        "penalty": { "cash": 0 }
+      },
+      "rewards": {
+        "cash": 8000,
+        "items": [],
+        "unlocks": ["free_roam", "safehouse_discount_20"],
+        "flags": ["mission.m12.done", "game.completed"],
+        "respect": { "oldtown": 2, "downtown": 2 }
+      },
+      "dialogues": {
+        "intro": "dlg_m12_intro",
+        "confront": "dlg_m12_confront",
+        "ending_a": "dlg_m12_ending_a",
+        "ending_b": "dlg_m12_ending_b",
+        "ending_c": "dlg_m12_ending_c"
+      }
+    },
+    {
+      "id": "s01_courier",
+      "type": "side",
+      "act": 0,
+      "title_key": "mission.s01.title",
+      "summary_key": "mission.s01.summary",
+      "giver": "poi_quickmart_oldtown",
+      "repeatable": true,
+      "cooldown_minutes": 10,
+      "prerequisites": {
+        "flags_all": ["mission.m01.done"],
+        "flags_none": [],
+        "missions_all": [],
+        "min_wanted": 0,
+        "max_wanted": 2,
+        "time_of_day": null
+      },
+      "start": {
+        "trigger": "marker",
+        "position": [330.0, 470.0],
+        "radius": 3.0,
+        "marker_icon": "mission_side"
+      },
+      "stages": [
+        {
+          "id": "s1",
+          "type": "dialogue",
+          "objective_key": "mission.s01.s1",
+          "checkpoint": true,
+          "marker": { "position": [330.0, 470.0], "radius": 3.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_s01_intro", "auto": false },
+          "time_limit": null,
+          "next": "s2"
+        },
+        {
+          "id": "s2",
+          "type": "deliver",
+          "objective_key": "mission.s01.s2",
+          "checkpoint": true,
+          "marker": { "position": [700.0, 260.0], "radius": 4.0, "icon": "deliver" },
+          "params": { "item_id": "package_1", "position": [700.0, 260.0], "radius": 4.0, "duration": 1.0 },
+          "time_limit": 50,
+          "next": "s3"
+        },
+        {
+          "id": "s3",
+          "type": "deliver",
+          "objective_key": "mission.s01.s3",
+          "checkpoint": false,
+          "marker": { "position": [560.0, 620.0], "radius": 4.0, "icon": "deliver" },
+          "params": { "item_id": "package_2", "position": [560.0, 620.0], "radius": 4.0, "duration": 1.0 },
+          "time_limit": 50,
+          "next": "s4"
+        },
+        {
+          "id": "s4",
+          "type": "deliver",
+          "objective_key": "mission.s01.s4",
+          "checkpoint": false,
+          "marker": { "position": [460.0, 1120.0], "radius": 4.0, "icon": "deliver" },
+          "params": { "item_id": "package_3", "position": [460.0, 1120.0], "radius": 4.0, "duration": 1.0 },
+          "time_limit": 50,
+          "next": "s5"
+        },
+        {
+          "id": "s5",
+          "type": "dialogue",
+          "objective_key": "mission.s01.s5",
+          "checkpoint": false,
+          "marker": { "position": [460.0, 1120.0], "radius": 4.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_s01_outro", "auto": false },
+          "time_limit": null,
+          "next": null
+        }
+      ],
+      "fail": {
+        "conditions": ["player_dead", "time_expired", "evidence_destroyed:package_1"],
+        "retry_checkpoint": "s2",
+        "penalty": { "cash": 0 }
+      },
+      "rewards": {
+        "cash": 600,
+        "items": [],
+        "unlocks": [],
+        "flags": ["mission.s01.done"],
+        "respect": { "oldtown": 1 }
+      },
+      "bonus": [
+        { "id": "time", "condition": "time_remaining_per_second", "cash_per_second": 2, "cash_max": 300 }
+      ]
+    },
+    {
+      "id": "s05_race",
+      "type": "side",
+      "act": 0,
+      "title_key": "mission.s05.title",
+      "summary_key": "mission.s05.summary",
+      "giver": "npc_luz",
+      "repeatable": true,
+      "cooldown_minutes": 15,
+      "prerequisites": {
+        "flags_all": ["mission.m06.done"],
+        "flags_none": [],
+        "missions_all": [],
+        "min_wanted": 0,
+        "max_wanted": 0,
+        "time_of_day": "20:00-04:00"
+      },
+      "start": {
+        "trigger": "marker",
+        "position": [460.0, 1120.0],
+        "radius": 4.0,
+        "marker_icon": "mission_side"
+      },
+      "stages": [
+        {
+          "id": "s1",
+          "type": "dialogue",
+          "objective_key": "mission.s05.s1",
+          "checkpoint": true,
+          "marker": { "position": [460.0, 1120.0], "radius": 4.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_s05_intro", "auto": false, "entry_fee": 1500 },
+          "time_limit": null,
+          "next": "s2"
+        },
+        {
+          "id": "s2",
+          "type": "race",
+          "objective_key": "mission.s05.s2",
+          "checkpoint": true,
+          "marker": { "position": [64.0, 600.0], "radius": 10.0, "icon": "race" },
+          "params": { "route": "race_ring", "laps": 1, "opponents": 3, "checkpoints": 8, "entry_fee": 500, "prize": 1500 },
+          "time_limit": 240,
+          "next": "s3"
+        },
+        {
+          "id": "s3",
+          "type": "race",
+          "objective_key": "mission.s05.s3",
+          "checkpoint": false,
+          "marker": { "position": [640.0, 600.0], "radius": 10.0, "icon": "race" },
+          "params": { "route": "race_downtown", "laps": 2, "opponents": 3, "checkpoints": 10, "entry_fee": 500, "prize": 2500 },
+          "time_limit": 300,
+          "next": "s4"
+        },
+        {
+          "id": "s4",
+          "type": "race",
+          "objective_key": "mission.s05.s4",
+          "checkpoint": false,
+          "marker": { "position": [760.0, 1080.0], "radius": 10.0, "icon": "race" },
+          "params": { "route": "race_marsh", "laps": 1, "opponents": 3, "checkpoints": 6, "entry_fee": 500, "prize": 4000 },
+          "time_limit": 240,
+          "next": "s5"
+        },
+        {
+          "id": "s5",
+          "type": "dialogue",
+          "objective_key": "mission.s05.s5",
+          "checkpoint": false,
+          "marker": { "position": [460.0, 1120.0], "radius": 4.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_s05_outro", "auto": false },
+          "time_limit": null,
+          "next": null
+        }
+      ],
+      "fail": {
+        "conditions": ["player_dead", "vehicle_destroyed:veh_race_player", "target_escaped:race_leader"],
+        "retry_checkpoint": "s2",
+        "penalty": { "cash": 0 }
+      },
+      "rewards": {
+        "cash": 6500,
+        "items": [],
+        "unlocks": [],
+        "flags": ["mission.s05.done"],
+        "respect": { "south_beach": 1 }
+      }
+    },
+    {
+      "id": "r01_store_robbery",
+      "type": "random",
+      "act": 0,
+      "title_key": "mission.r01.title",
+      "summary_key": "mission.r01.summary",
+      "giver": null,
+      "repeatable": true,
+      "cooldown_minutes": 180,
+      "prerequisites": {
+        "flags_all": ["mission.m01.done"],
+        "flags_none": [],
+        "missions_all": [],
+        "min_wanted": 0,
+        "max_wanted": 2,
+        "time_of_day": null
+      },
+      "start": {
+        "trigger": "proximity",
+        "position": [330.0, 470.0],
+        "radius": 40.0,
+        "marker_icon": "event"
+      },
+      "stages": [
+        {
+          "id": "s1",
+          "type": "goto",
+          "objective_key": "mission.r01.s1",
+          "checkpoint": true,
+          "marker": { "position": [330.0, 470.0], "radius": 5.0, "icon": "event" },
+          "params": { "radius": 5.0 },
+          "time_limit": 60,
+          "next": "s2"
+        },
+        {
+          "id": "s2",
+          "type": "kill_all",
+          "objective_key": "mission.r01.s2",
+          "checkpoint": false,
+          "marker": { "position": [330.0, 470.0], "radius": 20.0, "icon": "combat" },
+          "params": { "position": [330.0, 470.0], "radius": 20.0, "spawn_table": "r01_robbers", "count": 2 },
+          "time_limit": null,
+          "next": "s3"
+        },
+        {
+          "id": "s3",
+          "type": "interact",
+          "objective_key": "mission.r01.s3",
+          "checkpoint": false,
+          "marker": { "position": [330.0, 470.0], "radius": 4.0, "icon": "interact" },
+          "params": { "position": [330.0, 470.0], "radius": 4.0, "duration": 2.0, "target": "hostage" },
+          "time_limit": null,
+          "next": "s4"
+        },
+        {
+          "id": "s4",
+          "type": "dialogue",
+          "objective_key": "mission.r01.s4",
+          "checkpoint": false,
+          "marker": { "position": [330.0, 470.0], "radius": 4.0, "icon": "dialogue" },
+          "params": { "dialogue_id": "dlg_r01_outro", "auto": false },
+          "time_limit": null,
+          "next": null
+        }
+      ],
+      "fail": {
+        "conditions": ["player_dead", "npc_dead:hostage", "time_expired"],
+        "retry_checkpoint": "s2",
+        "penalty": { "cash": 0 }
+      },
+      "rewards": {
+        "cash": 200,
+        "items": [],
+        "unlocks": [],
+        "flags": ["mission.r01.done"],
+        "respect": { "oldtown": 1 }
+      }
+    },
+    {
+      "id": "r04_cash_truck",
+      "type": "random",
+      "act": 0,
+      "title_key": "mission.r04.title",
+      "summary_key": "mission.r04.summary",
+      "giver": null,
+      "repeatable": true,
+      "cooldown_minutes": 180,
+      "prerequisites": {
+        "flags_all": ["mission.m04.done"],
+        "flags_none": [],
+        "missions_all": [],
+        "min_wanted": 0,
+        "max_wanted": 1,
+        "time_of_day": null
+      },
+      "start": {
+        "trigger": "proximity",
+        "position": [1000.0, 1216.0],
+        "radius": 60.0,
+        "marker_icon": "event"
+      },
+      "stages": [
+        {
+          "id": "s1",
+          "type": "goto",
+          "objective_key": "mission.r04.s1",
+          "checkpoint": true,
+          "marker": { "position": [1000.0, 1216.0], "radius": 8.0, "icon": "event" },
+          "params": { "radius": 8.0 },
+          "time_limit": 90,
+          "next": "s2"
+        },
+        {
+          "id": "s2",
+          "type": "choice",
+          "objective_key": "mission.r04.s2",
+          "checkpoint": true,
+          "marker": { "position": [1000.0, 1216.0], "radius": 8.0, "icon": "choice" },
+          "params": {
+            "options": [
+              { "id": "rob", "text_key": "mission.r04.choice.rob", "set_flag": "r04.rob", "next": "s3" },
+              { "id": "help", "text_key": "mission.r04.choice.help", "set_flag": "r04.help", "next": "s3b" }
+            ]
+          },
+          "time_limit": null,
+          "next": null
+        },
+        {
+          "id": "s3",
+          "type": "kill_all",
+          "objective_key": "mission.r04.s3",
+          "checkpoint": false,
+          "marker": { "position": [1000.0, 1216.0], "radius": 25.0, "icon": "combat" },
+          "params": { "position": [1000.0, 1216.0], "radius": 25.0, "spawn_table": "r04_guards", "count": 2 },
+          "time_limit": null,
+          "next": "s4"
+        },
+        {
+          "id": "s3b",
+          "type": "interact",
+          "objective_key": "mission.r04.s3b",
+          "checkpoint": false,
+          "marker": { "position": [1000.0, 1216.0], "radius": 4.0, "icon": "interact" },
+          "params": { "position": [1000.0, 1216.0], "radius": 4.0, "duration": 6.0, "target": "truck" },
+          "time_limit": null,
+          "next": null
+        },
+        {
+          "id": "s4",
+          "type": "interact",
+          "objective_key": "mission.r04.s4",
+          "checkpoint": false,
+          "marker": { "position": [1000.0, 1216.0], "radius": 4.0, "icon": "interact" },
+          "params": { "position": [1000.0, 1216.0], "radius": 4.0, "duration": 4.5, "count": 3 },
+          "time_limit": 90,
+          "next": "s5"
+        },
+        {
+          "id": "s5",
+          "type": "escape",
+          "objective_key": "mission.r04.s5",
+          "checkpoint": false,
+          "marker": { "position": [640.0, 1216.0], "radius": 10.0, "icon": "escape" },
+          "params": { "destination": [640.0, 1216.0], "radius": 10.0, "clear_wanted": false, "wanted_stars": 2 },
+          "time_limit": null,
+          "on_enter": { "wanted": 2 },
+          "next": null
+        }
+      ],
+      "fail": {
+        "conditions": ["player_dead", "target_escaped:veh_r04_truck"],
+        "retry_checkpoint": "s2",
+        "penalty": { "cash": 0 }
+      },
+      "rewards": {
+        "cash": 0,
+        "items": [],
+        "unlocks": [],
+        "flags": ["mission.r04.done"],
+        "respect": { "ironport": 1 }
+      },
+      "bonus": [
+        { "id": "rob", "condition": "flag:r04.rob", "cash": 900 },
+        { "id": "help", "condition": "flag:r04.help", "cash": 200 }
+      ]
+    }
+  ]
+}

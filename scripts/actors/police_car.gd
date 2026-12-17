@@ -49,7 +49,7 @@ func _ai_controls(delta: float) -> void:
 	if not res.is_empty():
 		var other = res.get("collider")
 		if not (other is Vehicle):
-			steer_in = clampf(steer_in + (0.9 if global_position.x % 2.0 < 1.0 else -0.9), -1.0, 1.0)
+			steer_in = clampf(steer_in + (0.9 if fposmod(global_position.x, 2.0) < 1.0 else -0.9), -1.0, 1.0)
 			throttle_in = 0.35
 	if absf(speed) < 26.0:
 		_stuck += delta
