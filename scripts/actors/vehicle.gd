@@ -50,10 +50,11 @@ func _ready() -> void:
 
 	sprite = Sprite2D.new()
 	sprite.texture = load(str(spec.get("sprite", "res://assets/art/car_sedan.png")))
+	sprite.rotation = deg_to_rad(float(spec.get("sprite_rotation_deg", 0)))
 	sprite.z_index = 1
 	add_child(sprite)
 
-	var sz: Array = spec.get("size", [40, 86])
+	var sz: Array = spec.get("collision_size", spec.get("size", [40, 86]))
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(float(sz[0]), float(sz[1]))
 	var cs := CollisionShape2D.new()
@@ -89,8 +90,9 @@ func _ready() -> void:
 		add_child(siren_player)
 
 	var glow_tex: Texture2D = preload("res://assets/art/glow.png")
-	head_l = _make_light(glow_tex, Vector2(-16, -float(sz[1]) * 0.42))
-	head_r = _make_light(glow_tex, Vector2(16, -float(sz[1]) * 0.42))
+	var car_len: float = float(sz[1])
+	head_l = _make_light(glow_tex, Vector2(-10, -car_len * 0.42))
+	head_r = _make_light(glow_tex, Vector2(10, -car_len * 0.42))
 
 
 func _make_light(tex: Texture2D, pos: Vector2) -> Sprite2D:
@@ -371,7 +373,8 @@ func request_exit() -> void:
 
 
 func get_exit_position() -> Vector2:
-	var half: float = float((spec.get("size", [40, 86]) as Array)[1]) * 0.5 + 18.0
+	var dims: Array = spec.get("collision_size", spec.get("size", [40, 86]))
+	var half: float = float(dims[1]) * 0.5 + 18.0
 	var side := Vector2.RIGHT.rotated(rotation)
 	var candidates := [global_position + side * (half + 10.0), global_position - side * (half + 10.0),
 		global_position - Vector2.UP.rotated(rotation) * (half + 26.0)]

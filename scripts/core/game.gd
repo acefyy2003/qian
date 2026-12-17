@@ -1,5 +1,5 @@
 extends Node
-## 全局游戏状态：角色资源、通缉、任务进度、存档读写。
+## 全局游戏状态：角色资源、通缉、任务进度、模态 UI 状态、存档 v2 读写。
 
 signal money_changed(value: int)
 signal health_changed(health: float, armor: float)
@@ -8,9 +8,12 @@ signal weapon_changed(id: String)
 signal ammo_changed(mag: int, reserve: int)
 signal notify(text: String, color: Color)
 signal player_died
+signal ui_changed(kind: String, open: int)
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
+const GAME_VERSION := "0.1.1"
 const DEFAULT_START_POS := Vector2(1968, 5344)
+const MAX_SLOT := 3
 
 var money := 800
 var health := 100.0
@@ -31,12 +34,38 @@ var playtime := 0.0
 var difficulty := 1.0
 var night_factor := 0.0
 
-var weapons_order := ["pistol", "smg", "shotgun", "rifle"]
+var weapons_order := ["fist", "bat", "pistol", "smg", "shotgun", "rifle", "grenade"]
+
+# 全局输入/模态状态（BS-01/03/06/07）
+var ui_open := 0
+var ui_kind := "none"
+var ui_stack: Array = []
+var loading := false
+var arresting := false
+var player_dead := false
+var protection_t := 0.0
+var last_slot_used := 1
+
+var _vehicle_provider: Callable = Callable()
+var _checkpoint_provider: Callable = Callable()
+var _pending_vehicle: Dictionary = {}
+var _pending_checkpoint: Dictionary = {}
+
+
+var input_blocked: bool:
+	get:
+		var paused: bool = get_tree() != null and get_tree().paused
+		return ui_open > 0 or paused or player_dead or arresting or loading
 
 
 func _ready() -> void:
 	if weapons.is_empty():
 		reset_new_game()
+
+
+func _process(delta: float) -> void:
+	if protection_t > 0.0:
+		protection_t = maxf(0.0, protection_t - delta)
 
 
 func reset_new_game() -> void:
@@ -51,6 +80,7 @@ func reset_new_game() -> void:
 	safehouse = "poi.safehouse_start"
 	current_weapon = "pistol"
 	weapons = {
+		"fist": {"owned": true, "mag": 0, "reserve": 0},
 		"pistol": {"owned": true, "mag": 12, "reserve": 60},
 	}
 	mission_state = {
@@ -61,9 +91,22 @@ func reset_new_game() -> void:
 		"progress": {},
 		"failed": [],
 		"cooldowns": {},
+		"auto_started": false,
+		"tutorial_seen": {},
+		"checkpoint": {},
+		"slot_cooldowns": {},
 	}
 	stats = {"kills": 0, "missions": 0, "earned": 0, "deaths": 0, "driven": 0.0, "robbed": 0}
 	playtime = 0.0
+	ui_open = 0
+	ui_kind = "none"
+	ui_stack = []
+	loading = false
+	arresting = false
+	player_dead = false
+	protection_t = 0.0
+	_pending_vehicle = {}
+	_pending_checkpoint = {}
 
 
 func new_game_start() -> void:
@@ -78,6 +121,39 @@ func _emit_all() -> void:
 	weapon_changed.emit(current_weapon)
 	var w: Dictionary = weapons.get(current_weapon, {})
 	ammo_changed.emit(int(w.get("mag", 0)), int(w.get("reserve", 0)))
+
+
+# ------------------------------------------------------------------ 模态 UI
+func push_ui(kind: String) -> void:
+	ui_open += 1
+	ui_stack.append(kind)
+	ui_kind = kind
+	if get_tree() != null:
+		get_tree().paused = true
+	ui_changed.emit(ui_kind, ui_open)
+
+
+func pop_ui(kind: String = "") -> void:
+	if ui_open <= 0:
+		ui_open = 0
+		ui_kind = "none"
+		ui_stack = []
+	else:
+		ui_open -= 1
+		if ui_stack.is_empty():
+			pass
+		elif kind == "" or str(ui_stack.back()) == kind:
+			ui_stack.pop_back()
+		else:
+			ui_stack.erase(kind)
+		ui_kind = str(ui_stack.back()) if ui_open > 0 and not ui_stack.is_empty() else "none"
+	if ui_open == 0 and get_tree() != null and not arresting and not loading and not player_dead:
+		get_tree().paused = false
+	ui_changed.emit(ui_kind, ui_open)
+
+
+func any_modal_open() -> bool:
+	return ui_open > 0
 
 
 # ------------------------------------------------------------------ 金钱
@@ -98,7 +174,7 @@ func can_afford(price: int) -> bool:
 
 # ------------------------------------------------------------------ 生命 / 护甲
 func damage_player(amount: float) -> void:
-	if amount <= 0.0:
+	if amount <= 0.0 or protection_t > 0.0:
 		return
 	if armor > 0.0:
 		var absorbed := minf(armor, amount * 0.7)
@@ -107,6 +183,7 @@ func damage_player(amount: float) -> void:
 	health = maxf(0.0, health - amount)
 	health_changed.emit(health, armor)
 	if health <= 0.0:
+		player_dead = true
 		player_died.emit()
 
 
@@ -125,8 +202,17 @@ func respawn() -> void:
 	armor = 0.0
 	wanted = 0
 	wanted_decay = 0.0
+	player_dead = false
 	stats["deaths"] = int(stats.get("deaths", 0)) + 1
 	_emit_all()
+
+
+func start_protection(seconds: float = 3.0) -> void:
+	protection_t = maxf(protection_t, seconds)
+
+
+func is_protected() -> bool:
+	return protection_t > 0.0
 
 
 # ------------------------------------------------------------------ 通缉
@@ -152,6 +238,30 @@ func set_wanted(stars: int) -> void:
 func weapon_data(id: String = "") -> Dictionary:
 	var wid := id if id != "" else current_weapon
 	return Data.weapon(wid)
+
+
+func weapon_kind(id: String = "") -> String:
+	return str(weapon_data(id).get("kind", "gun"))
+
+
+func is_melee(id: String = "") -> bool:
+	return weapon_kind(id) == "melee"
+
+
+func is_throwable(id: String = "") -> bool:
+	return weapon_kind(id) == "throwable"
+
+
+func weapon_for_slot(n: int) -> String:
+	match n:
+		1: return "pistol"
+		2: return "smg"
+		3: return "shotgun"
+		4: return "rifle"
+		5: return "fist"
+		6: return "bat"
+		7: return "grenade"
+	return ""
 
 
 func give_weapon(id: String, announce: bool = true) -> void:
@@ -183,6 +293,8 @@ func add_ammo(id: String, amount: int) -> void:
 		give_weapon(id)
 		return
 	var wd := Data.weapon(id)
+	if str(wd.get("kind", "gun")) == "melee":
+		return
 	var cap := int(wd.get("reserve_max", 300))
 	weapons[id]["reserve"] = mini(cap, int(weapons[id].get("reserve", 0)) + amount)
 	if id == current_weapon:
@@ -234,6 +346,8 @@ func do_reload() -> bool:
 	var w: Dictionary = weapons.get(current_weapon, {})
 	if w.is_empty() or not bool(w.get("owned", false)):
 		return false
+	if str(wd.get("kind", "gun")) != "gun":
+		return false
 	var need := int(wd.get("mag", 12)) - int(w.get("mag", 0))
 	var avail := int(w.get("reserve", 0))
 	if need <= 0 or avail <= 0:
@@ -254,7 +368,7 @@ func say(text: String, color: Color = Cfg.TEXT) -> void:
 	notify.emit(text, color)
 
 
-# ------------------------------------------------------------------ 存档
+# ------------------------------------------------------------------ 存档 v2
 func save_path(slot: int) -> String:
 	return "user://save_%d.json" % slot
 
@@ -264,17 +378,31 @@ func has_save(slot: int) -> bool:
 
 
 func any_save() -> bool:
-	for i in range(0, 4):
+	for i in range(0, MAX_SLOT + 1):
 		if has_save(i):
 			return true
 	return false
 
 
-func collect_save_data(slot: int) -> Dictionary:
+func register_world_providers(vehicle_cb: Callable, checkpoint_cb: Callable) -> void:
+	_vehicle_provider = vehicle_cb
+	_checkpoint_provider = checkpoint_cb
+
+
+func _vehicle_state() -> Dictionary:
+	if _vehicle_provider.is_valid():
+		return _vehicle_provider.call()
+	return {}
+
+
+func _checkpoint_state() -> Dictionary:
+	if _checkpoint_provider.is_valid():
+		return _checkpoint_provider.call()
+	return {}
+
+
+func collect_payload() -> Dictionary:
 	return {
-		"version": SAVE_VERSION,
-		"saved_at": Time.get_datetime_string_from_system(),
-		"slot": slot,
 		"money": money,
 		"health": health,
 		"armor": armor,
@@ -288,99 +416,293 @@ func collect_save_data(slot: int) -> Dictionary:
 		"mission_state": mission_state.duplicate(true),
 		"stats": stats.duplicate(true),
 		"playtime": playtime,
-		"view": _view_state(),
+		"vehicle": _vehicle_state(),
+		"checkpoint": _checkpoint_state(),
 	}
 
 
-var _view_provider: Callable = Callable()
+func collect_save_data(slot: int, kind: String = "manual") -> Dictionary:
+	var payload := collect_payload()
+	var now := Time.get_datetime_string_from_system()
+	var ms := _mission_summary()
+	var meta := {
+		"slot": slot,
+		"kind": kind,
+		"created_at": now,
+		"updated_at": now,
+		"playtime_seconds": int(playtime),
+		"game_version": GAME_VERSION,
+		"summary": {
+			"mission_title_key": ms["key"],
+			"mission_title": ms["title"],
+			"money": money,
+			"wanted": wanted,
+			"district_key": str(_vehicle_state().get("district_key", "")),
+		},
+	}
+	var old := _read_json(save_path(slot))
+	if old is Dictionary and old.has("meta") and old["meta"] is Dictionary:
+		meta["created_at"] = str(old["meta"].get("created_at", now))
+	var checksum := _checksum(payload)
+	return {
+		"save_version": SAVE_VERSION,
+		"meta": meta,
+		"checksum": checksum,
+		"payload": payload,
+	}
 
 
-func register_view_provider(cb: Callable) -> void:
-	_view_provider = cb
+func _mission_summary() -> Dictionary:
+	var active := str(mission_state.get("active", ""))
+	if active != "":
+		var m := Data.mission_by_id(active)
+		if not m.is_empty():
+			return {"key": str(m.get("title", "")), "title": Loc.t(str(m.get("title", "")))}
+	return {"key": "menu.free_mode", "title": Loc.t("menu.free_mode")}
 
 
-func _view_state() -> Dictionary:
-	if _view_provider.is_valid():
-		return _view_provider.call()
-	return {}
-
-
-func save_game(slot: int) -> bool:
-	var data := collect_save_data(slot)
-	var f := FileAccess.open(save_path(slot), FileAccess.WRITE)
+func save_game(slot: int, kind: String = "manual", allow_auto_slot: bool = false) -> bool:
+	if slot == 0 and not allow_auto_slot:
+		return false
+	if slot < 0 or slot > MAX_SLOT:
+		return false
+	var data := collect_save_data(slot, kind)
+	var text := JSON.stringify(data, "\t")
+	var tmp_path := save_path(slot) + ".tmp"
+	var f := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(data, "\t"))
+	f.store_string(text)
+	f.flush()
 	f.close()
-	return true
+	var final_global := ProjectSettings.globalize_path(save_path(slot))
+	var tmp_global := ProjectSettings.globalize_path(tmp_path)
+	if FileAccess.file_exists(save_path(slot)):
+		DirAccess.copy_absolute(final_global, ProjectSettings.globalize_path(save_path(slot) + ".bak"))
+	var err := DirAccess.rename_absolute(tmp_global, final_global)
+	if err != OK:
+		DirAccess.copy_absolute(tmp_global, final_global)
+		DirAccess.remove_absolute(tmp_global)
+	last_slot_used = slot if slot > 0 else last_slot_used
+	if slot > 0:
+		mission_state["last_manual_slot"] = slot
+	return FileAccess.file_exists(save_path(slot))
+
+
+func autosave() -> bool:
+	return save_game(0, "auto", true)
 
 
 func load_game(slot: int) -> bool:
-	if not has_save(slot):
+	var wrapper := _read_with_backup(slot)
+	if wrapper.is_empty():
 		return false
-	var f := FileAccess.open(save_path(slot), FileAccess.READ)
-	if f == null:
+	var payload: Dictionary = wrapper.get("payload", {})
+	if payload.is_empty():
 		return false
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if not parsed is Dictionary:
-		return false
-	var d: Dictionary = parsed
-	money = int(d.get("money", 800))
-	health = float(d.get("health", max_health))
-	armor = float(d.get("armor", 0.0))
-	wanted = int(d.get("wanted", 0))
-	time_of_day = float(d.get("time_of_day", 19.5))
-	weather = str(d.get("weather", "clear"))
-	var pp: Array = d.get("player_pos", [DEFAULT_START_POS.x, DEFAULT_START_POS.y])
+	var version := int(wrapper.get("save_version", 1))
+	money = int(payload.get("money", 800))
+	health = float(payload.get("health", max_health))
+	armor = float(payload.get("armor", 0.0))
+	wanted = int(payload.get("wanted", 0))
+	time_of_day = float(payload.get("time_of_day", 19.5))
+	weather = str(payload.get("weather", "clear"))
+	var pp: Array = payload.get("player_pos", [DEFAULT_START_POS.x, DEFAULT_START_POS.y])
 	player_pos = Vector2(float(pp[0]), float(pp[1]))
-	safehouse = str(d.get("safehouse", "poi.safehouse_start"))
-	current_weapon = str(d.get("current_weapon", "pistol"))
-	weapons = d.get("weapons", {})
+	safehouse = str(payload.get("safehouse", "poi.safehouse_start"))
+	current_weapon = str(payload.get("current_weapon", "pistol"))
+	weapons = payload.get("weapons", {})
 	if weapons.is_empty():
-		weapons = {"pistol": {"owned": true, "mag": 12, "reserve": 60}}
-	mission_state = d.get("mission_state", {})
-	stats = d.get("stats", {})
-	playtime = float(d.get("playtime", 0.0))
-	_pending_view = d.get("view", {})
+		weapons = {"fist": {"owned": true, "mag": 0, "reserve": 0},
+			"pistol": {"owned": true, "mag": 12, "reserve": 60}}
+	mission_state = payload.get("mission_state", {})
+	if mission_state.is_empty():
+		mission_state = {"main_index": 0, "completed": [], "active": "", "step": 0,
+			"progress": {}, "failed": [], "cooldowns": {}, "auto_started": false,
+			"tutorial_seen": {}, "checkpoint": {}, "slot_cooldowns": {}}
+	if not mission_state.has("tutorial_seen"):
+		mission_state["tutorial_seen"] = {}
+	if not mission_state.has("slot_cooldowns"):
+		mission_state["slot_cooldowns"] = {}
+	if not mission_state.has("checkpoint"):
+		mission_state["checkpoint"] = {}
+	stats = payload.get("stats", {})
+	if stats.is_empty():
+		stats = {"kills": 0, "missions": 0, "earned": 0, "deaths": 0, "driven": 0.0, "robbed": 0}
+	playtime = float(payload.get("playtime", 0.0))
+	last_slot_used = int(mission_state.get("last_manual_slot", slot if slot > 0 else 1))
+	_pending_vehicle = payload.get("vehicle", {})
+	_pending_checkpoint = payload.get("checkpoint", {})
+	if version < 2:
+		_migrate_v1()
+	last_slot_used = slot if slot > 0 else last_slot_used
+	player_dead = false
+	loading = false
+	arresting = false
+	start_protection(float(Data.crime_val("protection", "after_load", 3.0)))
 	_emit_all()
 	return true
 
 
-var _pending_view: Dictionary = {}
+func _migrate_v1() -> void:
+	# 旧档任务结构可能变化（M01 3 步 → 8 步）：进行中的旧任务回到可接取状态。
+	var active := str(mission_state.get("active", ""))
+	if active == "":
+		return
+	var m := Data.mission_by_id(active)
+	if m.is_empty() or int(mission_state.get("step", 0)) >= (m.get("steps", []) as Array).size():
+		mission_state["active"] = ""
+		mission_state["step"] = 0
+		mission_state["progress"] = {}
+	elif active == "main_01":
+		mission_state["active"] = ""
+		mission_state["step"] = 0
+		mission_state["progress"] = {}
+		mission_state["auto_started"] = true
 
 
-func take_pending_view() -> Dictionary:
-	var v := _pending_view
-	_pending_view = {}
-	return v
+func _read_with_backup(slot: int) -> Dictionary:
+	var d := _read_json(save_path(slot))
+	var wrapper := _unwrap(d)
+	if not wrapper.is_empty() and _verify_wrapper(wrapper):
+		return wrapper
+	var bak := _read_json(save_path(slot) + ".bak")
+	var bw := _unwrap(bak)
+	if not bw.is_empty() and _verify_wrapper(bw):
+		return bw
+	return {}
+
+
+func _unwrap(d: Dictionary) -> Dictionary:
+	if d.is_empty():
+		return {}
+	if d.has("payload") and d.get("payload") is Dictionary:
+		return d
+	if d.has("version") or d.has("money"):
+		# v1 扁平结构
+		var payload := d.duplicate(true)
+		payload.erase("version")
+		payload.erase("saved_at")
+		payload.erase("slot")
+		return {
+			"save_version": 1,
+			"meta": {
+				"slot": int(d.get("slot", 0)),
+				"kind": "manual",
+				"created_at": str(d.get("saved_at", "")),
+				"updated_at": str(d.get("saved_at", "")),
+				"playtime_seconds": int(float(d.get("playtime", 0.0))),
+				"game_version": "0.1.0",
+				"summary": {},
+			},
+			"payload": payload,
+		}
+	return {}
+
+
+func _verify_wrapper(wrapper: Dictionary) -> bool:
+	if int(wrapper.get("save_version", 1)) < 2:
+		return true
+	var payload = wrapper.get("payload", {})
+	if not payload is Dictionary:
+		return false
+	var expected := str(wrapper.get("checksum", ""))
+	if expected == "":
+		return true
+	var actual := _checksum(payload)
+	return actual == expected
+
+
+func _checksum(payload: Dictionary) -> String:
+	return "sha256:" + JSON.stringify(_canonical(payload)).sha256_text()
+
+
+func _canonical(value):
+	if value is Dictionary:
+		var keys: Array = (value as Dictionary).keys()
+		keys.sort()
+		var out := {}
+		for k in keys:
+			out[k] = _canonical((value as Dictionary)[k])
+		return out
+	if value is Array:
+		var arr: Array = []
+		for v in value:
+			arr.append(_canonical(v))
+		return arr
+	if value is float:
+		if absf(value - roundf(value)) < 0.00001:
+			return int(roundi(value))
+		return value
+	return value
+
+
+func _read_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	return parsed if parsed is Dictionary else {}
+
+
+func delete_save(slot: int) -> bool:
+	if slot <= 0 or not has_save(slot):
+		return false
+	var global := ProjectSettings.globalize_path(save_path(slot))
+	DirAccess.remove_absolute(global)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path(slot) + ".bak"))
+	return true
+
+
+func save_info(slot: int) -> Dictionary:
+	return _unwrap(_read_json(save_path(slot)))
+
+
+func save_valid(slot: int) -> bool:
+	if not has_save(slot):
+		return false
+	return not _read_with_backup(slot).is_empty()
+
+
+func is_corrupt(slot: int) -> bool:
+	return has_save(slot) and not save_valid(slot)
 
 
 func latest_save_slot() -> int:
 	var best := -1
 	var best_time := ""
-	for i in range(0, 4):
-		if not has_save(i):
+	for i in range(0, MAX_SLOT + 1):
+		if not save_valid(i):
 			continue
 		var info := save_info(i)
-		var tstr := str(info.get("saved_at", ""))
+		var meta: Dictionary = info.get("meta", {})
+		var tstr := str(meta.get("updated_at", meta.get("created_at", "")))
 		if tstr > best_time:
 			best_time = tstr
 			best = i
 	return best
 
 
-func save_info(slot: int) -> Dictionary:
-	if not has_save(slot):
-		return {}
-	var f := FileAccess.open(save_path(slot), FileAccess.READ)
-	if f == null:
-		return {}
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if parsed is Dictionary:
-		return parsed
-	return {}
+func take_pending_vehicle() -> Dictionary:
+	var v := _pending_vehicle
+	_pending_vehicle = {}
+	return v
+
+
+func take_pending_checkpoint() -> Dictionary:
+	var c := _pending_checkpoint
+	_pending_checkpoint = {}
+	return c
+
+
+func rest() -> void:
+	time_of_day = fmod(time_of_day + 6.0, 24.0)
+	health = max_health
+	armor = minf(max_armor, armor + 25.0)
+	health_changed.emit(health, armor)
 
 
 func update_playtime(delta: float) -> void:

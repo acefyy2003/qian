@@ -2,9 +2,19 @@ class_name CityBuilder
 extends Node2D
 ## 构建城市实体：地面 TileMapLayer、建筑、碰撞、分块道具。
 
-const TILES_PATH := "res://assets/art/tiles.png"
+const TILES_PATH := "res://assets/art/kit/tiles/city_tileset.png"
 const BUILDING_SCRIPT := preload("res://scripts/world/building_node.gd")
-const ATLAS_COLS := 8
+const ATLAS_COLS := 16
+## 旧 28 个 tile id → 新图集坐标（16 列 × 10 行）。
+const TILE_ATLAS := [
+	Vector2i(4, 3), Vector2i(5, 3), Vector2i(6, 3), Vector2i(8, 3),
+	Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1, 3),
+	Vector2i(0, 0), Vector2i(1, 0), Vector2i(4, 0), Vector2i(6, 0),
+	Vector2i(11, 0), Vector2i(10, 0), Vector2i(13, 1), Vector2i(2, 2),
+	Vector2i(0, 4), Vector2i(1, 4), Vector2i(12, 3), Vector2i(14, 4),
+	Vector2i(10, 3), Vector2i(8, 0), Vector2i(9, 0), Vector2i(1, 1),
+	Vector2i(14, 0), Vector2i(7, 3), Vector2i(3, 2), Vector2i(3, 3),
+]
 
 var city: CityData
 var ground: TileMapLayer
@@ -48,9 +58,9 @@ func _build_ground() -> void:
 	for y in city.h:
 		for x in city.w:
 			var id := city.get_tile(x, y)
-			if id < 0:
+			if id < 0 or id >= TILE_ATLAS.size():
 				continue
-			ground.set_cell(Vector2i(x, y), 0, Vector2i(id % ATLAS_COLS, id / ATLAS_COLS))
+			ground.set_cell(Vector2i(x, y), 0, TILE_ATLAS[id])
 
 
 func _build_buildings() -> void:

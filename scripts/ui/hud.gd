@@ -1,6 +1,6 @@
 class_name HUD
 extends CanvasLayer
-## 抬头显示：生命/护甲、金钱、通缉、武器弹药、小地图、目标、通知、对话、商店、全屏地图。
+## 抬头显示：生命/护甲、金钱、通缉、武器弹药、小地图、目标、通知、对话、商店、地图、被捕/教学/重试。
 
 const MINIMAP_SIZE := 300.0
 const WORLD_PER_TEX := 16.0
@@ -26,26 +26,36 @@ var dialog_hint: Label
 var _dialog_lines: Array = []
 var _dialog_idx := 0
 var _dialog_cb: Callable = Callable()
+var _dialog_raw := ""
 
 var list_panel: PanelContainer
 var list_box: VBoxContainer
 var shop_panel: PanelContainer
 var shop_box: VBoxContainer
 var shop_money: Label
+var shop_close: Button
 var result_panel: PanelContainer
 var result_title: Label
 var result_sub: Label
 var result_t := 0.0
 var _shop_poi := ""
-var _shop_timer := 0.0
 
 var map_open := false
 var _show_help := false
-var _help_t := 0.0
 var _death := false
+var _arrest := false
+var _arrest_fine := 0
+var _retry_hint := false
 
-var star_tex: Texture2D = preload("res://assets/art/star.png")
-var cross_tex: Texture2D = preload("res://assets/art/crosshair.png")
+var _tutorial_key := ""
+var _tutorial_t := 0.0
+var _rob_state: Dictionary = {}
+var _mission_prompt: Dictionary = {}
+
+var star_tex: Texture2D = preload("res://assets/art/kit/ui/ui_star_full.png")
+var star_empty_tex: Texture2D = preload("res://assets/art/kit/ui/ui_star_empty.png")
+var cross_tex: Texture2D = preload("res://assets/art/kit/ui/ui_crosshair.png")
+var minimap_frame_tex: Texture2D = preload("res://assets/art/kit/ui/ui_minimap_frame.png")
 var minimap_tex: Texture2D
 
 
@@ -76,7 +86,6 @@ func _build() -> void:
 	root.add_child(painter)
 	painter.draw.connect(_on_paint)
 
-	# 对话
 	dialog_panel = PanelContainer.new()
 	dialog_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	dialog_panel.offset_left = -520
@@ -96,14 +105,13 @@ func _build() -> void:
 	dv.add_child(dialog_text)
 	dialog_hint = _label("", 16, Cfg.TEXT_DIM)
 	dv.add_child(dialog_hint)
+	Loc.bind(dialog_hint, "dialog.hint")
 
-	# 任务列表
 	list_panel = _center_panel(560, 620)
 	list_box = VBoxContainer.new()
 	list_box.add_theme_constant_override("separation", 10)
 	list_panel.get_child(0).add_child(list_box)
 
-	# 商店
 	shop_panel = _center_panel(680, 720)
 	var sv := VBoxContainer.new()
 	sv.add_theme_constant_override("separation", 8)
@@ -118,12 +126,11 @@ func _build() -> void:
 	shop_box.custom_minimum_size = Vector2(620, 0)
 	shop_box.add_theme_constant_override("separation", 6)
 	scroll.add_child(shop_box)
-	var close_btn := Button.new()
-	close_btn.text = "关闭 / Close"
-	close_btn.pressed.connect(close_shop)
-	sv.add_child(close_btn)
+	shop_close = Button.new()
+	Loc.bind(shop_close, "menu.close")
+	shop_close.pressed.connect(close_shop)
+	sv.add_child(shop_close)
 
-	# 任务结果
 	result_panel = _center_panel(600, 200)
 	var rv := VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 6)
@@ -166,28 +173,64 @@ func _label(text: String, size: int, color: Color) -> Label:
 	return l
 
 
+# ------------------------------------------------------------------ 外部状态
+func set_robbery(state: Dictionary) -> void:
+	_rob_state = state
+
+
+func show_tutorial(key: String) -> void:
+	_tutorial_key = key
+	_tutorial_t = 4.0
+
+
+func show_arrest(fine: int) -> void:
+	_arrest = true
+	_arrest_fine = fine
+	_death = false
+	map_open = false
+
+
+func hide_arrest() -> void:
+	_arrest = false
+
+
+func show_retry_hint() -> void:
+	_retry_hint = true
+
+
+func hide_retry_hint() -> void:
+	_retry_hint = false
+
+
 # ------------------------------------------------------------------ 绘制
 func _on_paint() -> void:
 	var vp := painter.size
 	if vp.x <= 0:
 		return
-	_draw_status(vp)
-	_draw_minimap(vp)
-	_draw_weapon(vp)
-	_draw_objective(vp)
-	_draw_notifications(vp)
-	_draw_prompt(vp)
-	if _damage_flash > 0.01:
-		painter.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.7, 0.05, 0.05, _damage_flash * 0.35))
-	var hp := Game.health
-	if hp < 35.0 and hp > 0.0:
-		var a := (1.0 - hp / 35.0) * 0.22
-		painter.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.5, 0.02, 0.02, a))
+	var modal := is_ui_open()
+	if not modal:
+		_draw_status(vp)
+		_draw_minimap(vp)
+		_draw_weapon(vp)
+		_draw_objective(vp)
+		_draw_notifications(vp)
+		_draw_prompt(vp)
+		if _tutorial_t > 0.0:
+			_draw_tutorial(vp)
+		if _damage_flash > 0.01:
+			painter.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.7, 0.05, 0.05, _damage_flash * 0.35))
+		var hp := Game.health
+		if hp < 35.0 and hp > 0.0:
+			var a := (1.0 - hp / 35.0) * 0.22
+			painter.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.5, 0.02, 0.02, a))
 	if map_open:
 		_draw_full_map(vp)
 	if _show_help:
 		_draw_help(vp)
-	if not is_ui_open() and not map_open and not player.dead:
+	if _retry_hint and not modal:
+		painter.draw_string(Cfg.font_bold, Vector2(0, vp.y - 268), Loc.t("mission.retry_hint"),
+			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 22, Cfg.ACCENT)
+	if not modal and not player.dead and not _arrest:
 		var mp := painter.get_local_mouse_position()
 		painter.draw_texture_rect(cross_tex, Rect2(mp - Vector2(17, 17), Vector2(34, 34)), false,
 			Color(1, 1, 1, 0.9))
@@ -197,15 +240,27 @@ func _on_paint() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 64, Color(0.95, 0.9, 0.9))
 		painter.draw_string(Cfg.font_regular, Vector2(0, vp.y * 0.44 + 52), Loc.t("death.sub"),
 			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 24, Color(0.85, 0.8, 0.8))
+	if _arrest:
+		painter.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.03, 0.08, 0.72))
+		painter.draw_string(Cfg.font_bold, Vector2(0, vp.y * 0.42), Loc.t("arrest.title"),
+			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 58, Color(0.9, 0.92, 1.0))
+		painter.draw_string(Cfg.font_regular, Vector2(0, vp.y * 0.42 + 46),
+			Loc.t("arrest.sub", {"fine": _arrest_fine}),
+			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 26, Cfg.TEXT)
+		painter.draw_string(Cfg.font_regular, Vector2(0, vp.y * 0.42 + 92), Loc.t("arrest.hint"),
+			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 20, Cfg.ACCENT)
 	if bool(Cfg.settings.get("show_fps", false)):
 		painter.draw_string(Cfg.font_regular, Vector2(vp.x - 120, 24), "%d FPS" % Engine.get_frames_per_second(),
 			HORIZONTAL_ALIGNMENT_RIGHT, 100, 16, Cfg.TEXT_DIM)
-	_draw_reticule_hint(vp)
+	if map_open:
+		painter.draw_string(Cfg.font_bold, Vector2(0, 40), Loc.t("map.title") + "  [M]",
+			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 26, Cfg.ACCENT)
 
 
 func show_death() -> void:
 	_death = true
 	map_open = false
+	_arrest = false
 
 
 func hide_death() -> void:
@@ -217,29 +272,25 @@ func _draw_status(vp: Vector2) -> void:
 	var x := 356.0
 	var y := vp.y - 104.0
 	var w := 320.0
-	# 生命
 	_bar(Rect2(x, y, w, 30), Game.health / Game.max_health, Color(0.28, 0.78, 0.42), Color(0.36, 0.9, 0.52))
-	# 护甲
 	_bar(Rect2(x, y + 38, w, 22), Game.armor / Game.max_armor, Color(0.25, 0.47, 0.72), Color(0.4, 0.68, 0.95))
 	painter.draw_string(font, Vector2(x + 8, y + 22), "%d" % int(ceil(Game.health)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
 		Color(1, 1, 1, 0.95))
 	if Game.armor > 0.5:
 		painter.draw_string(font, Vector2(x + 8, y + 56), "%d" % int(ceil(Game.armor)), HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
 			Color(0.9, 0.95, 1, 0.9))
-	# 金钱
-	var money_text := "$%s" % _thousands(Game.money)
+	var money_text := "$%s" % Loc.thousands(Game.money)
 	painter.draw_string(font, Vector2(vp.x - 420, 58), money_text, HORIZONTAL_ALIGNMENT_RIGHT, 380, 38,
 		Color(0.55, 0.92, 0.6))
-	# 通缉星级
 	for i in 5:
 		var star_pos := Vector2(vp.x - 330 + i * 58, 104)
 		var filled := i < Game.wanted
-		var alpha := 1.0 if filled else 0.22
+		var alpha := 1.0 if filled else 0.30
 		if filled and _wanted_pulse > 0.01:
 			alpha = 0.75 + 0.25 * sin(_clock * 10.0)
-		painter.draw_texture_rect(star_tex, Rect2(star_pos, Vector2(48, 48)), false,
+		var tex := star_tex if filled else star_empty_tex
+		painter.draw_texture_rect(tex, Rect2(star_pos, Vector2(48, 48)), false,
 			Color(1.0, 0.86, 0.35, alpha))
-	# 时间 / 天气 / 区域
 	var dn := get_tree().get_first_node_in_group("daynight")
 	var weather := get_tree().get_first_node_in_group("weather")
 	var clock_text := "--:--"
@@ -269,7 +320,8 @@ func _draw_minimap(vp: Vector2) -> void:
 	var size := MINIMAP_SIZE
 	var pos := Vector2(30, vp.y - size - 34)
 	var frame := Rect2(pos, Vector2(size, size))
-	painter.draw_rect(frame.grow(4), Color(0.04, 0.05, 0.07, 0.85))
+	if minimap_frame_tex:
+		painter.draw_texture_rect(minimap_frame_tex, frame.grow(8), false, Color(0.8, 0.85, 0.95, 0.9))
 	painter.draw_rect(frame, Color(0.1, 0.12, 0.15, 1.0))
 	if minimap_tex:
 		var view_world := 2100.0
@@ -281,7 +333,6 @@ func _draw_minimap(vp: Vector2) -> void:
 		src.position.x = clampf(src.position.x, 0.0, maxf(0.0, tex_size.x - src.size.x))
 		src.position.y = clampf(src.position.y, 0.0, maxf(0.0, tex_size.y - src.size.y))
 		painter.draw_texture_rect_region(minimap_tex, frame, src, Color(1, 1, 1, 1))
-	# 警员与任务点
 	var map_scale := size / 2100.0
 	for p in get_tree().get_nodes_in_group("faction_cop"):
 		if not is_instance_valid(p) or p.dead:
@@ -296,7 +347,6 @@ func _draw_minimap(vp: Vector2) -> void:
 			var limit := size * 0.5 - 12
 			rel2 = rel2.clamp(Vector2(-limit, -limit), Vector2(limit, limit))
 			painter.draw_circle(pos + Vector2(size, size) * 0.5 + rel2, 6.0, Cfg.ACCENT)
-	# 玩家箭头
 	var center2 := pos + Vector2(size, size) * 0.5
 	painter.draw_circle(center2, 7.0, Color(0.15, 0.16, 0.2))
 	var facing := player.aim_dir if player.vehicle == null else Vector2.UP.rotated(player.vehicle.rotation)
@@ -304,7 +354,6 @@ func _draw_minimap(vp: Vector2) -> void:
 	var back_l := center2 - facing * 7.0 + facing.orthogonal() * 6.0
 	var back_r := center2 - facing * 7.0 - facing.orthogonal() * 6.0
 	painter.draw_colored_polygon(PackedVector2Array([tip, back_l, back_r]), Color(0.4, 0.9, 0.95))
-	# 边框与 N
 	painter.draw_rect(frame, Color(0.55, 0.6, 0.68, 0.9), false, 2.0)
 	painter.draw_string(Cfg.font_bold, frame.position + Vector2(size * 0.5 - 8, 22), "N",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.9, 0.9, 0.9, 0.7))
@@ -317,12 +366,21 @@ func _draw_weapon(vp: Vector2) -> void:
 	var font: Font = Cfg.font_bold
 	var name := Loc.t(str(wd.get("name_key", "")))
 	painter.draw_string(font, Vector2(vp.x - 420, vp.y - 104), name, HORIZONTAL_ALIGNMENT_RIGHT, 380, 22, Cfg.TEXT)
+	var kind := str(wd.get("kind", "gun"))
 	var ammo := "%d / %d" % [Game.mag(), Game.reserve()]
 	var col := Cfg.TEXT
-	if Game.mag() <= 0:
-		col = Cfg.RED
-	elif Game.mag() <= int(wd.get("mag", 12)) / 3:
-		col = Cfg.ACCENT
+	if kind == "melee":
+		ammo = Loc.t("hud.melee")
+		col = Cfg.TEXT_DIM
+	elif kind == "throwable":
+		ammo = "× %d" % Game.reserve()
+		if Game.reserve() <= 0:
+			col = Cfg.RED
+	else:
+		if Game.mag() <= 0:
+			col = Cfg.RED
+		elif Game.mag() <= int(wd.get("mag", 12)) / 3:
+			col = Cfg.ACCENT
 	painter.draw_string(font, Vector2(vp.x - 420, vp.y - 60), ammo, HORIZONTAL_ALIGNMENT_RIGHT, 380, 34, col)
 	if player.is_reloading:
 		painter.draw_string(Cfg.font_regular, Vector2(vp.x - 420, vp.y - 32),
@@ -342,10 +400,11 @@ func _draw_objective(vp: Vector2) -> void:
 	painter.draw_string(font, box.position + Vector2(18, 30), title, HORIZONTAL_ALIGNMENT_LEFT, 620, 20, Cfg.ACCENT)
 	painter.draw_string(Cfg.font_regular, box.position + Vector2(18, 62), _objective,
 		HORIZONTAL_ALIGNMENT_LEFT, 620, 22, Cfg.TEXT)
-	if missions and missions.has_active() and missions._time_left > 0.0:
-		var t := int(ceil(missions._time_left))
-		painter.draw_string(font, box.position + Vector2(18, 88), "%02d:%02d" % [t / 60, t % 60],
-			HORIZONTAL_ALIGNMENT_LEFT, 620, 18, Cfg.RED if t < 20 else Cfg.TEXT_DIM)
+	if missions and missions.has_active():
+		var t := int(ceil(missions.current_time_left()))
+		if t > 0:
+			painter.draw_string(font, box.position + Vector2(18, 88), "%02d:%02d" % [t / 60, t % 60],
+				HORIZONTAL_ALIGNMENT_LEFT, 620, 18, Cfg.RED if t < 20 else Cfg.TEXT_DIM)
 
 
 func _draw_notifications(vp: Vector2) -> void:
@@ -365,21 +424,50 @@ func _draw_notifications(vp: Vector2) -> void:
 
 
 func _draw_prompt(vp: Vector2) -> void:
+	if _rob_state.get("active", false):
+		var rt := str(_rob_state.get("name", ""))
+		var text := Loc.t("prompt.rob_hold") + "  " + rt
+		_draw_prompt_box(vp, text, 24, Cfg.ACCENT)
+		var prog := clampf(float(_rob_state.get("progress", 0.0)) / maxf(0.01, float(_rob_state.get("required", 0.9))), 0.0, 1.0)
+		var bar := Rect2(vp.x * 0.5 - 200, vp.y - 154, 400, 10)
+		painter.draw_rect(bar, Color(0.05, 0.06, 0.08, 0.9))
+		painter.draw_rect(Rect2(bar.position, Vector2(bar.size.x * prog, bar.size.y)), Cfg.ACCENT)
+		painter.draw_rect(bar, Cfg.ACCENT_DIM, false, 1.0)
+		return
+	if not _mission_prompt.is_empty():
+		var prog2 := clampf(float(_mission_prompt.get("progress", 0.0)) / maxf(0.01, float(_mission_prompt.get("required", 1.5))), 0.0, 1.0)
+		_draw_prompt_box(vp, "[E] " + str(_mission_prompt.get("text", "")), 22, Cfg.CYAN)
+		var bar2 := Rect2(vp.x * 0.5 - 200, vp.y - 154, 400, 10)
+		painter.draw_rect(bar2, Color(0.05, 0.06, 0.08, 0.9))
+		painter.draw_rect(Rect2(bar2.position, Vector2(bar2.size.x * prog2, bar2.size.y)), Cfg.CYAN)
+		painter.draw_rect(bar2, Cfg.ACCENT_DIM, false, 1.0)
+		return
 	if _prompt == "":
 		return
+	_draw_prompt_box(vp, _prompt, 24, Cfg.TEXT)
+
+
+func _draw_prompt_box(vp: Vector2, text: String, size: int, col: Color) -> void:
 	var font: Font = Cfg.font_bold
-	var w := font.get_string_size(_prompt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var box := Rect2(vp.x * 0.5 - w * 0.5 - 26, vp.y - 210, w + 52, 46)
 	painter.draw_rect(box, Color(0.04, 0.05, 0.07, 0.86))
 	painter.draw_rect(box, Cfg.ACCENT_DIM, false, 2.0)
-	painter.draw_string(font, Vector2(box.position.x + 26, box.position.y + 32), _prompt,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Cfg.TEXT)
+	painter.draw_string(font, Vector2(box.position.x + 26, box.position.y + 32), text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
-func _draw_reticule_hint(vp: Vector2) -> void:
-	if map_open:
-		painter.draw_string(Cfg.font_bold, Vector2(0, 40), Loc.t("map.title") + "  [M]",
-			HORIZONTAL_ALIGNMENT_CENTER, vp.x, 26, Cfg.ACCENT)
+func _draw_tutorial(vp: Vector2) -> void:
+	var text := Loc.t(_tutorial_key)
+	if text == _tutorial_key:
+		return
+	var font: Font = Cfg.font_bold
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	var box := Rect2(vp.x * 0.5 - w * 0.5 - 24, 150, w + 48, 46)
+	painter.draw_rect(box, Color(0.04, 0.06, 0.09, 0.82))
+	painter.draw_rect(Rect2(box.position, Vector2(4, box.size.y)), Cfg.CYAN)
+	painter.draw_string(font, Vector2(box.position.x + 22, box.position.y + 31), text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Cfg.TEXT)
 
 
 func _draw_full_map(vp: Vector2) -> void:
@@ -390,7 +478,6 @@ func _draw_full_map(vp: Vector2) -> void:
 	painter.draw_rect(r, Color(0.06, 0.07, 0.09))
 	if minimap_tex:
 		painter.draw_texture_rect(minimap_tex, r, false, Color(1, 1, 1, 1))
-	# POI
 	for pid in city.pois.keys():
 		var poi: Dictionary = city.pois[pid]
 		var rel: Vector2 = (poi["pos"] - Vector2.ZERO) / (city.w * 32.0)
@@ -412,18 +499,18 @@ func _draw_full_map(vp: Vector2) -> void:
 func _draw_help(vp: Vector2) -> void:
 	var lines := [
 		"WASD 移动 / Move    Shift 疾跑 / Sprint",
-		"鼠标 瞄准 左键 射击 右键 精确瞄准",
-		"R 换弹   1-4 切换武器   F 上下车 / 抢车",
-		"E 互动 / 商店 / 接任务    M 地图    Esc 暂停",
-		"H 喇叭   Space 手刹",
+		"鼠标瞄准 左键射击/挥击 右键精确瞄准",
+		"R 换弹  1-7 武器（5 拳 6 球棒 7 手雷）  F 上下车",
+		"E 互动 / 商店 / 接任务 / 长按抢劫   G 投降",
+		"M 地图   Esc 暂停   F1 帮助   H 喇叭   Space 手刹",
 	]
-	var box := Rect2(vp.x - 620, vp.y - 300, 580, 190)
-	painter.draw_rect(box, Color(0.04, 0.05, 0.07, 0.85))
+	var box := Rect2(vp.x - 680, vp.y - 320, 640, 200)
+	painter.draw_rect(box, Color(0.04, 0.05, 0.07, 0.9))
 	painter.draw_rect(box, Cfg.ACCENT_DIM, false, 2.0)
 	var y := box.position.y + 34
 	for i in lines.size():
 		painter.draw_string(Cfg.font_regular, Vector2(box.position.x + 18, y), lines[i],
-			HORIZONTAL_ALIGNMENT_LEFT, 540, 18, Cfg.TEXT if i < 4 else Cfg.TEXT_DIM)
+			HORIZONTAL_ALIGNMENT_LEFT, 600, 17, Cfg.TEXT if i < 4 else Cfg.TEXT_DIM)
 		y += 32
 
 
@@ -432,6 +519,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_damage_flash = maxf(0.0, _damage_flash - delta * 2.2)
 	_wanted_pulse = maxf(0.0, _wanted_pulse - delta * 0.5)
+	_tutorial_t = maxf(0.0, _tutorial_t - delta)
 	if result_panel and result_panel.visible:
 		result_t -= delta
 		if result_t <= 0.0:
@@ -443,16 +531,17 @@ func _process(delta: float) -> void:
 	if player:
 		_objective = missions.current_objective() if missions else ""
 		_objective_title = missions.current_title() if missions else ""
+		_mission_prompt = missions.mission_interact_state() if missions else {}
 	painter.queue_redraw()
-	if _show_help:
-		_help_t -= delta
-		if _help_t <= 0.0:
-			_show_help = false
 
 
 func _update_prompt() -> void:
 	_prompt = ""
 	if is_ui_open() or player == null or player.dead or player.vehicle != null:
+		return
+	if _rob_state.get("active", false):
+		return
+	if not _mission_prompt.is_empty():
 		return
 	var best := ""
 	var best_d := 130.0
@@ -492,27 +581,7 @@ func set_objective(text: String) -> void:
 
 
 func is_ui_open() -> bool:
-	return (dialog_panel and dialog_panel.visible) or (list_panel and list_panel.visible) \
-		or (shop_panel and shop_panel.visible)
-
-
-func _thousands(v: int) -> String:
-	var s := str(absi(v))
-	var out := ""
-	var c := 0
-	for i in range(s.length() - 1, -1, -1):
-		out = s[i] + out
-		c += 1
-		if c % 3 == 0 and i > 0:
-			out = "," + out
-	return ("-" if v < 0 else "") + out
-
-
-func _apply_language() -> void:
-	if dialog_hint:
-		dialog_hint.text = Loc.t("dialog.hint")
-	if shop_panel and shop_panel.visible:
-		open_shop(_shop_poi)
+	return Game.any_modal_open()
 
 
 # ------------------------------------------------------------------ 对话
@@ -521,8 +590,8 @@ func show_dialog(lines: Array, on_done: Callable) -> void:
 	_dialog_idx = 0
 	_dialog_cb = on_done
 	dialog_panel.visible = true
+	Game.push_ui("dialog")
 	_show_dialog_line()
-	get_tree().paused = true
 
 
 func _show_dialog_line() -> void:
@@ -533,6 +602,7 @@ func _show_dialog_line() -> void:
 			cb.call()
 		return
 	var raw := str(_dialog_lines[_dialog_idx])
+	_dialog_raw = raw
 	var parts := raw.split("|", false, 1)
 	var speaker := parts[0] if parts.size() > 1 else ""
 	var key := parts[1] if parts.size() > 1 else raw
@@ -542,12 +612,11 @@ func _show_dialog_line() -> void:
 
 
 func hide_dialog() -> void:
-	if dialog_panel:
+	if dialog_panel and dialog_panel.visible:
 		dialog_panel.visible = false
+		Game.pop_ui("dialog")
 	_dialog_lines = []
 	_dialog_cb = Callable()
-	if get_tree().paused and not is_ui_open():
-		get_tree().paused = false
 
 
 func advance_dialog() -> void:
@@ -599,18 +668,19 @@ func show_mission_list(poi_id: String, list: Array) -> void:
 	leave.pressed.connect(close_mission_list)
 	list_box.add_child(leave)
 	list_panel.visible = true
-	get_tree().paused = true
+	Game.push_ui("mission_list")
 
 
 func close_mission_list() -> void:
-	list_panel.visible = false
-	if get_tree().paused and not (shop_panel.visible or dialog_panel.visible):
-		get_tree().paused = false
+	if list_panel.visible:
+		list_panel.visible = false
+		Game.pop_ui("mission_list")
 
 
 # ------------------------------------------------------------------ 商店
 func open_shop(poi_id: String) -> void:
 	_shop_poi = poi_id
+	var was_open := shop_panel.visible
 	var poi: Dictionary = city.pois.get(poi_id, {})
 	var shop_id := str(poi.get("shop", "convenience"))
 	var shop: Dictionary = Data.shop(shop_id)
@@ -622,7 +692,7 @@ func open_shop(poi_id: String) -> void:
 	shop_box.add_child(title)
 	var sub := _label(Loc.t(str(shop.get("subtitle", ""))), 18, Cfg.TEXT_DIM)
 	shop_box.add_child(sub)
-	shop_money.text = "$%s" % _thousands(Game.money)
+	shop_money.text = "$%s" % Loc.thousands(Game.money)
 	for item in shop.get("items", []):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -647,18 +717,24 @@ func open_shop(poi_id: String) -> void:
 		btn.pressed.connect(_buy.bind(item))
 		row.add_child(btn)
 	shop_panel.visible = true
-	get_tree().paused = true
+	if not was_open:
+		Game.push_ui("shop")
 
 
 func _item_name(item: Dictionary) -> String:
 	var kind := str(item.get("kind", ""))
 	match kind:
 		"weapon":
-			return Loc.t(str(Data.weapon(str(item.get("id", ""))).get("name_key", "weapon.pistol")))
+			var wid := str(item.get("id", ""))
+			var wd := Data.weapon(wid)
+			var k := str(wd.get("name_key", "weapon." + wid))
+			return Loc.t(k)
 		"ammo":
-			var wid := str(item.get("id", "pistol"))
+			var wid2 := str(item.get("id", "pistol"))
+			if wid2 == "grenade":
+				return Loc.t("shop.grenade_pack", {"n": int(item.get("amount", 2))})
 			return Loc.t("shop.ammo", {"n": int(item.get("amount", 30)),
-				"w": Loc.t(str(Data.weapon(wid).get("name_key", "weapon.pistol")))})
+				"w": Loc.t(str(Data.weapon(wid2).get("name_key", "weapon.pistol")))})
 		"armor":
 			return Loc.t("shop.armor", {"n": int(item.get("amount", 25))})
 		"health":
@@ -690,9 +766,11 @@ func _buy(item: Dictionary) -> void:
 			Game.heal(float(item.get("amount", 50)))
 		"save":
 			Game.player_pos = player.global_position
-			if Game.save_game(0):
-				Game.say(Loc.t("notify.saved"), Cfg.ACCENT)
+			if Game.save_game(Game.last_slot_used if Game.last_slot_used > 0 else 1):
+				Game.rest()
+				Game.say(Loc.t("save.rest"), Cfg.ACCENT)
 	Audio.sfx("cash", -3.0)
+	Game.autosave()
 	open_shop(_shop_poi)
 
 
@@ -702,9 +780,9 @@ func _refresh_shop() -> void:
 
 
 func close_shop() -> void:
-	shop_panel.visible = false
-	if get_tree().paused and not (list_panel.visible or dialog_panel.visible):
-		get_tree().paused = false
+	if shop_panel.visible:
+		shop_panel.visible = false
+		Game.pop_ui("shop")
 
 
 # ------------------------------------------------------------------ 结果
@@ -724,10 +802,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("map"):
-		map_open = not map_open
-		get_viewport().set_input_as_handled()
+		if menu_allowed():
+			_toggle_map()
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause"):
+		if _show_help:
+			_close_help()
+			get_viewport().set_input_as_handled()
+			return
 		if shop_panel.visible:
 			close_shop()
 			get_viewport().set_input_as_handled()
@@ -741,6 +824,46 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("help"):
-		_show_help = not _show_help
-		_help_t = 8.0
+		if _show_help:
+			_close_help()
+		else:
+			_open_help()
 		get_viewport().set_input_as_handled()
+
+
+func menu_allowed() -> bool:
+	return not Game.player_dead and not Game.arresting
+
+
+func _toggle_map() -> void:
+	map_open = not map_open
+	if map_open:
+		Game.push_ui("map")
+	else:
+		Game.pop_ui("map")
+
+
+func _open_help() -> void:
+	_show_help = true
+	Game.push_ui("help")
+
+
+func _close_help() -> void:
+	if _show_help:
+		_show_help = false
+		Game.pop_ui("help")
+
+
+func _apply_language() -> void:
+	if dialog_hint:
+		dialog_hint.text = Loc.t("dialog.hint")
+	if dialog_panel and dialog_panel.visible:
+		var parts := _dialog_raw.split("|", false, 1)
+		var speaker := parts[0] if parts.size() > 1 else ""
+		var key := parts[1] if parts.size() > 1 else _dialog_raw
+		dialog_name.text = Loc.t(speaker) if speaker != "" else ""
+		dialog_text.text = Loc.t(key)
+	if shop_panel and shop_panel.visible:
+		open_shop(_shop_poi)
+	if list_panel and list_panel.visible:
+		pass

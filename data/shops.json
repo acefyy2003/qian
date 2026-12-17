@@ -3,69 +3,205 @@
 		"title": "shop.gunshop",
 		"subtitle": "shop.gunshop.sub",
 		"items": [
-			{"kind": "weapon", "id": "pistol", "price": 300},
-			{"kind": "weapon", "id": "smg", "price": 1800},
-			{"kind": "weapon", "id": "shotgun", "price": 2200},
-			{"kind": "weapon", "id": "rifle", "price": 4200},
-			{"kind": "ammo", "id": "pistol", "amount": 36, "price": 60},
-			{"kind": "ammo", "id": "smg", "amount": 90, "price": 140},
-			{"kind": "ammo", "id": "shotgun", "amount": 24, "price": 120},
-			{"kind": "ammo", "id": "rifle", "amount": 60, "price": 180},
-			{"kind": "armor", "amount": 50, "price": 300},
-			{"kind": "health", "amount": 50, "price": 150}
+			{
+				"kind": "weapon",
+				"id": "bat",
+				"price": 350
+			},
+			{
+				"kind": "weapon",
+				"id": "grenade",
+				"price": 420
+			},
+			{
+				"kind": "weapon",
+				"id": "pistol",
+				"price": 300
+			},
+			{
+				"kind": "weapon",
+				"id": "smg",
+				"price": 1800
+			},
+			{
+				"kind": "weapon",
+				"id": "shotgun",
+				"price": 2200
+			},
+			{
+				"kind": "weapon",
+				"id": "rifle",
+				"price": 4200
+			},
+			{
+				"kind": "ammo",
+				"id": "pistol",
+				"amount": 36,
+				"price": 60
+			},
+			{
+				"kind": "ammo",
+				"id": "smg",
+				"amount": 90,
+				"price": 140
+			},
+			{
+				"kind": "ammo",
+				"id": "shotgun",
+				"amount": 24,
+				"price": 120
+			},
+			{
+				"kind": "ammo",
+				"id": "rifle",
+				"amount": 60,
+				"price": 180
+			},
+			{
+				"kind": "ammo",
+				"id": "grenade",
+				"amount": 2,
+				"price": 180
+			},
+			{
+				"kind": "armor",
+				"amount": 50,
+				"price": 300
+			},
+			{
+				"kind": "health",
+				"amount": 50,
+				"price": 150
+			}
 		]
 	},
 	"convenience": {
 		"title": "shop.convenience",
 		"subtitle": "shop.convenience.sub",
 		"items": [
-			{"kind": "health", "amount": 30, "price": 60},
-			{"kind": "health", "amount": 100, "price": 160},
-			{"kind": "armor", "amount": 25, "price": 140},
-			{"kind": "ammo", "id": "pistol", "amount": 24, "price": 45}
+			{
+				"kind": "health",
+				"amount": 30,
+				"price": 60
+			},
+			{
+				"kind": "health",
+				"amount": 100,
+				"price": 160
+			},
+			{
+				"kind": "armor",
+				"amount": 25,
+				"price": 140
+			},
+			{
+				"kind": "ammo",
+				"id": "pistol",
+				"amount": 24,
+				"price": 45
+			}
 		]
 	},
 	"hospital": {
 		"title": "shop.hospital",
 		"subtitle": "shop.hospital.sub",
 		"items": [
-			{"kind": "health", "amount": 100, "price": 200},
-			{"kind": "armor", "amount": 50, "price": 350}
+			{
+				"kind": "health",
+				"amount": 100,
+				"price": 200
+			},
+			{
+				"kind": "armor",
+				"amount": 50,
+				"price": 350
+			}
 		]
 	},
 	"pawn": {
 		"title": "shop.pawn",
 		"subtitle": "shop.pawn.sub",
 		"items": [
-			{"kind": "armor", "amount": 35, "price": 240},
-			{"kind": "ammo", "id": "pistol", "amount": 36, "price": 70},
-			{"kind": "ammo", "id": "smg", "amount": 60, "price": 130},
-			{"kind": "health", "amount": 40, "price": 90}
+			{
+				"kind": "weapon",
+				"id": "bat",
+				"price": 280
+			},
+			{
+				"kind": "armor",
+				"amount": 35,
+				"price": 240
+			},
+			{
+				"kind": "ammo",
+				"id": "pistol",
+				"amount": 36,
+				"price": 70
+			},
+			{
+				"kind": "ammo",
+				"id": "smg",
+				"amount": 60,
+				"price": 130
+			},
+			{
+				"kind": "health",
+				"amount": 40,
+				"price": 90
+			}
 		]
 	},
 	"gas": {
 		"title": "shop.gas",
 		"subtitle": "shop.gas.sub",
 		"items": [
-			{"kind": "health", "amount": 25, "price": 50},
-			{"kind": "ammo", "id": "pistol", "amount": 24, "price": 50}
+			{
+				"kind": "health",
+				"amount": 25,
+				"price": 50
+			},
+			{
+				"kind": "ammo",
+				"id": "pistol",
+				"amount": 24,
+				"price": 50
+			}
 		]
 	},
 	"food": {
 		"title": "shop.food",
 		"subtitle": "shop.food.sub",
 		"items": [
-			{"kind": "health", "amount": 20, "price": 30},
-			{"kind": "health", "amount": 60, "price": 80}
+			{
+				"kind": "health",
+				"amount": 20,
+				"price": 30
+			},
+			{
+				"kind": "health",
+				"amount": 60,
+				"price": 80
+			}
 		]
 	},
 	"safehouse": {
 		"title": "shop.safehouse",
 		"subtitle": "shop.safehouse.sub",
 		"items": [
-			{"kind": "save", "price": 0},
-			{"kind": "health", "amount": 100, "price": 0},
-			{"kind": "armor", "amount": 25, "price": 100}
+			{
+				"kind": "save",
+				"price": 0
+			},
+			{
+				"kind": "health",
+				"amount": 100,
+				"price": 0
+			},
+			{
+				"kind": "armor",
+				"amount": 25,
+				"price": 100
+			}
 		]
 	}
 }

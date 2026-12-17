@@ -1,8 +1,9 @@
 class_name Player
 extends CharacterBody2D
-## 玩家角色：步行、瞄准射击、上车/抢车、驾驶时射击。
+## 玩家角色：步行、四方向动画、瞄准射击/近战/投掷、上车与驾驶。
 
 signal interact_pressed
+signal surrender_pressed
 signal vehicle_entered(v: Vehicle)
 signal vehicle_exited(v: Vehicle)
 signal damaged(amount: float)
@@ -14,9 +15,10 @@ const SPRINT_SPEED := 360.0
 const ACCEL := 1900.0
 const DECEL := 2400.0
 const ENTER_RANGE := 110.0
+const PLAYER_FRAMES := "res://assets/art/kit/characters/chr_player.png"
 
 var camera: Camera2D
-var sprite: Sprite2D
+var sprite: AnimatedSprite2D
 var gun: GunVisual
 var collision: CollisionShape2D
 var aim_dir := Vector2.UP
@@ -28,8 +30,11 @@ var is_reloading := false
 var walk_t := 0.0
 var step_t := 0.0
 var shake := 0.0
+var facing := "down"
 var _fire_was_down := false
 var _sprint := false
+var _shoot_t := 0.0
+var _shoot_dir := "down"
 
 
 func _ready() -> void:
@@ -42,19 +47,21 @@ func _ready() -> void:
 	var shape := CircleShape2D.new()
 	shape.radius = 11.0
 	collision.shape = shape
-	collision.position = Vector2(0, 6)
+	collision.position = Vector2(0, -5)
 	add_child(collision)
 
-	sprite = Sprite2D.new()
-	sprite.texture = preload("res://assets/art/player.png")
-	sprite.hframes = 2
-	sprite.frame = 0
-	sprite.position = Vector2(0, -2)
+	sprite = AnimatedSprite2D.new()
+	sprite.sprite_frames = ActorFrames.get_frames(PLAYER_FRAMES)
+	sprite.animation = "idle_down"
+	sprite.position = Vector2(0, -13)
+	sprite.z_index = 1
 	add_child(sprite)
+	sprite.play("idle_down")
 
 	gun = GunVisual.new()
 	gun.position = Vector2(0, 0)
 	gun.z_index = 2
+	gun.visible = false
 	add_child(gun)
 	gun.set_weapon(Game.current_weapon)
 
@@ -72,7 +79,6 @@ func _ready() -> void:
 	Game.weapon_changed.connect(_on_weapon_changed)
 	Game.player_died.connect(_on_game_death)
 	Game.health_changed.connect(_on_health_changed)
-	_update_gun()
 
 
 func _on_weapon_changed(_id: String) -> void:
@@ -84,6 +90,7 @@ func _on_weapon_changed(_id: String) -> void:
 func _update_gun() -> void:
 	if gun:
 		gun.set_weapon(Game.current_weapon)
+		gun.visible = false
 
 
 func _on_game_death() -> void:
@@ -112,7 +119,12 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		velocity = Vector2.ZERO
 		return
+	if Game.arresting or Game.loading:
+		velocity = velocity.move_toward(Vector2.ZERO, 2400.0 * delta)
+		move_and_slide()
+		return
 	fire_cd = maxf(0.0, fire_cd - delta)
+	_shoot_t = maxf(0.0, _shoot_t - delta)
 	if is_reloading:
 		reload_t -= delta
 		if reload_t <= 0.0:
@@ -135,22 +147,42 @@ func _physics_process(delta: float) -> void:
 		velocity = velocity.move_toward(Vector2.ZERO, DECEL * delta)
 	move_and_slide()
 
-	# 走路动画与脚步
 	if velocity.length() > 24.0:
 		walk_t += delta * (13.0 if _sprint else 9.0)
-		sprite.frame = int(walk_t) % 2
-		sprite.position.y = -2.0 + absf(sin(walk_t * 1.7)) * 1.5
 		step_t -= delta
 		if step_t <= 0.0:
 			step_t = 0.26 if _sprint else 0.36
 			Audio.sfx("footstep_%d" % (randi() % 2), -20.0, randf_range(0.85, 1.15))
 	else:
 		walk_t = 0.0
-		sprite.frame = 0
-		sprite.position.y = -2.0
 
 	_aim_at_mouse()
+	_update_anim(delta)
 	_handle_common_input()
+
+
+func _dir_from_vec(v: Vector2, fallback: String = "down") -> String:
+	if v.length() < 0.01:
+		return fallback
+	if absf(v.x) > absf(v.y):
+		return "right" if v.x > 0.0 else "left"
+	return "down" if v.y > 0.0 else "up"
+
+
+func _update_anim(_delta: float) -> void:
+	var moving := velocity.length() > 24.0
+	var dir := facing
+	if _shoot_t > 0.0:
+		dir = _shoot_dir
+	elif moving:
+		dir = _dir_from_vec(velocity, facing)
+		facing = dir
+	var anim := ("walk_" if moving else "idle_") + dir
+	if _shoot_t > 0.0:
+		anim = "shoot_" + dir
+	sprite.speed_scale = 1.4 if (_sprint and moving) else 1.0
+	if sprite.animation != anim or not sprite.is_playing():
+		sprite.play(anim)
 
 
 func _aim_at_mouse() -> void:
@@ -159,14 +191,15 @@ func _aim_at_mouse() -> void:
 	var d := mouse - origin
 	if d.length() > 8.0:
 		aim_dir = d.normalized()
-	var rot := aim_dir.angle() + PI * 0.5
 	if vehicle == null:
-		sprite.rotation = rot
-	gun.rotation = rot
-	gun.position = aim_dir * 8.0
+		sprite.visible = true
 
 
 func _handle_common_input() -> void:
+	if Game.input_blocked:
+		return
+	if Input.is_action_just_pressed("surrender") and vehicle == null:
+		surrender_pressed.emit()
 	if Input.is_action_just_pressed("reload"):
 		_start_reload()
 	if Input.is_action_just_pressed("interact") and vehicle == null:
@@ -177,13 +210,19 @@ func _handle_common_input() -> void:
 		else:
 			_try_enter_vehicle()
 	if Input.is_action_just_pressed("weapon_1"):
-		Game.switch_weapon("pistol")
+		Game.switch_weapon(Game.weapon_for_slot(1))
 	elif Input.is_action_just_pressed("weapon_2"):
-		Game.switch_weapon("smg")
+		Game.switch_weapon(Game.weapon_for_slot(2))
 	elif Input.is_action_just_pressed("weapon_3"):
-		Game.switch_weapon("shotgun")
+		Game.switch_weapon(Game.weapon_for_slot(3))
 	elif Input.is_action_just_pressed("weapon_4"):
-		Game.switch_weapon("rifle")
+		Game.switch_weapon(Game.weapon_for_slot(4))
+	elif Input.is_action_just_pressed("weapon_5"):
+		Game.switch_weapon(Game.weapon_for_slot(5))
+	elif Input.is_action_just_pressed("weapon_6"):
+		Game.switch_weapon(Game.weapon_for_slot(6))
+	elif Input.is_action_just_pressed("weapon_7"):
+		Game.switch_weapon(Game.weapon_for_slot(7))
 	elif Input.is_action_just_pressed("weapon_next"):
 		Game.cycle_weapon(1)
 	elif Input.is_action_just_pressed("weapon_prev"):
@@ -198,7 +237,39 @@ func _handle_common_input() -> void:
 		_shoot()
 
 
+func _play_shoot_anim() -> void:
+	var dir := _dir_from_vec(aim_dir, facing)
+	_shoot_dir = dir
+	facing = dir
+	_shoot_t = 0.3
+	sprite.play("shoot_" + dir)
+	sprite.frame = 0
+
+
+func _muzzle_pos() -> Vector2:
+	var dir := _shoot_dir
+	var base := Vector2(0, -4)
+	match dir:
+		"up": base = Vector2(0, -26)
+		"right": base = Vector2(12, -13)
+		"left": base = Vector2(-13, -13)
+	var forward := float(Game.weapon_data().get("muzzle_forward", 0))
+	match dir:
+		"up": base.y -= forward
+		"down": base.y += forward
+		"right": base.x += forward
+		"left": base.x -= forward
+	return global_position + base
+
+
 func _shoot() -> void:
+	var kind := Game.weapon_kind()
+	if kind == "melee":
+		_melee_attack()
+		return
+	if kind == "throwable":
+		_throw_grenade()
+		return
 	if Game.mag() <= 0:
 		_start_reload()
 		return
@@ -208,7 +279,8 @@ func _shoot() -> void:
 	if not Game.consume_round():
 		return
 	fire_cd = 60.0 / maxf(30.0, float(wd.get("rpm", 300)))
-	var origin := global_position + aim_dir * 22.0
+	_play_shoot_anim()
+	var origin := _muzzle_pos()
 	if vehicle != null:
 		origin = vehicle.global_position + aim_dir * 34.0
 	var pellet_count := int(wd.get("pellets", 1))
@@ -233,6 +305,65 @@ func _shoot() -> void:
 	_spook_nearby(float(wd.get("noise", 900.0)))
 
 
+func _melee_attack() -> void:
+	var wd := Game.weapon_data()
+	if wd.is_empty():
+		return
+	fire_cd = 60.0 / maxf(30.0, float(wd.get("rpm", 120)))
+	_play_shoot_anim()
+	var reach := float(wd.get("range", 48.0))
+	var arc := deg_to_rad(float(wd.get("arc", 100.0)))
+	var dmg := float(wd.get("damage", 26.0))
+	var origin := global_position
+	var hit_any := false
+	for node in get_tree().get_nodes_in_group("peds"):
+		if not (node is Pedestrian) or node.dead:
+			continue
+		var to_target: Vector2 = node.global_position - origin
+		if to_target.length() > reach + 12.0:
+			continue
+		if to_target.normalized().dot(aim_dir) < cos(arc * 0.5):
+			continue
+		if not Combat.has_line_of_sight(get_world_2d(), origin, node.global_position, 1):
+			continue
+		node.take_damage(dmg, aim_dir, self)
+		hit_any = true
+		if node.faction == "civilian" and Game.wanted == 0:
+			Game.add_wanted(1)
+	for v in get_tree().get_nodes_in_group("vehicles"):
+		if v is Vehicle and not v.destroyed_flag:
+			if v.global_position.distance_to(origin) < reach + 26.0:
+				v.take_damage(dmg * 0.6)
+				hit_any = true
+	Audio.sfx("hit", -4.0, randf_range(0.9, 1.1) if hit_any else 1.4)
+	Effects.instance.impact(origin + aim_dir * reach * 0.6)
+	add_shake(1.4)
+	_spook_nearby(float(wd.get("noise", 200.0)))
+
+
+func _throw_grenade() -> void:
+	if not Game.has_weapon("grenade"):
+		return
+	var w: Dictionary = Game.weapons.get("grenade", {})
+	if int(w.get("reserve", 0)) <= 0:
+		Game.say(Loc.t("hud.no_ammo"), Cfg.RED)
+		return
+	w["reserve"] = int(w.get("reserve", 0)) - 1
+	Game._emit_ammo()
+	fire_cd = 60.0 / maxf(30.0, float(Game.weapon_data().get("rpm", 45)))
+	_play_shoot_anim()
+	var wd := Game.weapon_data()
+	var mouse := get_global_mouse_position()
+	var target := mouse
+	if global_position.distance_to(mouse) > float(wd.get("range", 420.0)):
+		target = global_position + aim_dir * float(wd.get("range", 420.0))
+	var g := Grenade.new()
+	get_parent().add_child(g)
+	g.setup(global_position, target, float(wd.get("fuse", 2.0)),
+		float(wd.get("damage", 140.0)), float(wd.get("blast_radius", 170.0)), self)
+	Game.say(Loc.t("hud.throwable", {"n": int(w.get("reserve", 0))}), Cfg.ACCENT)
+
+
 func _spook_nearby(radius: float) -> void:
 	for ped in get_tree().get_nodes_in_group("peds"):
 		if ped is Pedestrian and is_instance_valid(ped):
@@ -248,7 +379,7 @@ func _start_reload() -> void:
 	if is_reloading or dead:
 		return
 	var wd := Game.weapon_data()
-	if wd.is_empty():
+	if wd.is_empty() or Game.weapon_kind() != "gun":
 		return
 	if Game.mag() >= int(wd.get("mag", 12)) or Game.reserve() <= 0:
 		return
@@ -289,16 +420,15 @@ func exit_vehicle(v: Vehicle, exit_pos: Vector2) -> void:
 	global_position = exit_pos
 	collision.set_deferred("disabled", false)
 	sprite.visible = true
-	gun.visible = true
+	sprite.rotation = 0.0
+	gun.visible = false
 	is_reloading = false
 	vehicle_exited.emit(v)
 
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, _source = null) -> void:
-	if dead or amount <= 0.0:
+	if dead or amount <= 0.0 or Game.is_protected():
 		return
-	if OS.is_debug_build():
-		print("[DMG] ", amount, " from ", _source, " at ", global_position)
 	Game.damage_player(amount)
 	damaged.emit(amount)
 	Effects.instance.blood(global_position, dir)
@@ -314,8 +444,11 @@ func _die() -> void:
 	if dead:
 		return
 	dead = true
+	Game.player_dead = true
 	velocity = Vector2.ZERO
 	collision.set_deferred("disabled", true)
+	sprite.play("idle_down")
+	sprite.pause()
 	sprite.rotation += PI * 0.5
 	sprite.modulate = Color(0.7, 0.6, 0.6)
 	gun.visible = false
@@ -326,16 +459,19 @@ func _die() -> void:
 
 func respawn_at(pos: Vector2) -> void:
 	dead = false
+	Game.player_dead = false
 	global_position = pos
 	velocity = Vector2.ZERO
 	collision.set_deferred("disabled", false)
 	sprite.rotation = 0.0
 	sprite.modulate = Color.WHITE
-	gun.visible = true
+	sprite.play("idle_down")
+	gun.visible = false
 	if vehicle != null:
 		vehicle = null
 	is_reloading = false
 	reload_t = 0.0
+	_shoot_t = 0.0
 
 
 func respawn_node() -> void:

@@ -1,5 +1,5 @@
 extends Node2D
-## 游戏世界场景：组装城市、玩家、人口、任务、UI、昼夜天气。
+## 游戏世界场景：组装城市、玩家、人口、任务、UI、昼夜天气；处理抢劫、被捕与读档落点。
 
 signal exit_to_menu
 signal reload_requested
@@ -20,11 +20,22 @@ var poi_markers: Array = []
 var _dead := false
 var _death_t := 0.0
 var _poi_tick := 0.0
-var _interact_target := ""
+
+var _rob_target: Pedestrian = null
+var _rob_t := 0.0
+var _rob_release_lock := 0.0
+var _rob_global_cd := 0.0
+var _rob_targets: Dictionary = {}
+
+var _arresting := false
+var _arrest_t := 0.0
+var _arrest_fine := 0
+var _auto_t := 0.0
 
 
 func _ready() -> void:
 	randomize()
+	Game.loading = true
 	city = CityData.build(Data.city)
 
 	var world := Node2D.new()
@@ -47,8 +58,8 @@ func _ready() -> void:
 	var start_pos := city.spawn_pos
 	if Game.player_pos != Game.DEFAULT_START_POS and city.bounds.has_point(Game.player_pos):
 		start_pos = Game.player_pos
-	player.global_position = start_pos
-	Game.player_pos = start_pos
+	player.global_position = _safe_spawn(start_pos)
+	Game.player_pos = player.global_position
 
 	builder = CityBuilder.new()
 	world.add_child(builder)
@@ -98,12 +109,16 @@ func _ready() -> void:
 	pause_menu.resume_requested.connect(_resume)
 	pause_menu.save_requested.connect(_quick_save)
 	pause_menu.load_requested.connect(_quick_load)
+	pause_menu.load_slot_requested.connect(_load_slot)
+	pause_menu.abandon_requested.connect(_on_abandon)
 	pause_menu.menu_requested.connect(_to_menu)
 
 	player.interact_pressed.connect(_on_interact)
 	player.died.connect(_on_player_died)
+	player.surrender_pressed.connect(_on_surrender)
 	player.vehicle_entered.connect(_on_vehicle_entered)
-	Game.register_view_provider(Callable(self, "_view_state"))
+	Game.register_world_providers(Callable(self, "_vehicle_state"), Callable(self, "_mission_checkpoint"))
+	_restore_vehicle()
 
 	Audio.start_ambient()
 	if Game.wanted > 0:
@@ -111,6 +126,49 @@ func _ready() -> void:
 	else:
 		Audio.music("city", 1.5)
 	Game.say(Loc.t("notify.welcome"), Cfg.ACCENT)
+	Game.loading = false
+	if Game.protection_t <= 0.0:
+		Game.start_protection(float(Data.crime_val("protection", "after_load", 3.0)))
+
+
+func _restore_vehicle() -> void:
+	var pv := Game.take_pending_vehicle()
+	if not bool(pv.get("active", false)):
+		return
+	var pos: Array = pv.get("pos", [player.global_position.x, player.global_position.y])
+	var v := spawner.spawn_vehicle(str(pv.get("type_id", "sedan")),
+		Vector2(float(pos[0]), float(pos[1])), float(pv.get("rotation", 0.0)))
+	v.health = float(pv.get("health", v.max_health))
+	v._set_driver(player, true)
+	player.global_position = v.global_position
+
+
+func _safe_spawn(p: Vector2) -> Vector2:
+	if not _is_road(p):
+		return p
+	var best := p
+	var best_d := 99999.0
+	for pp in city.ped_points:
+		var d: float = p.distance_to(pp)
+		if d < best_d and d < 700.0 and not _is_road(pp):
+			best_d = d
+			best = pp
+	if best_d < 99999.0:
+		return best
+	for r in range(1, 9):
+		for i in 12:
+			var ang := float(i) / 12.0 * TAU
+			var cand := p + Vector2(cos(ang), sin(ang)) * float(r) * 32.0
+			if not _is_road(cand):
+				return cand
+	return p + Vector2(0, 56)
+
+
+func _is_road(p: Vector2) -> bool:
+	var tx := int(p.x / 32.0)
+	var ty := int(p.y / 32.0)
+	var id := city.get_tile(tx, ty)
+	return id in [8, 9, 10, 11, 12, 13, 14, 21, 22]
 
 
 func _build_poi_markers(world: Node2D) -> void:
@@ -127,7 +185,14 @@ func _build_poi_markers(world: Node2D) -> void:
 
 func _process(delta: float) -> void:
 	Game.playtime += delta
-	Game.player_pos = player.global_position
+	if player:
+		Game.player_pos = player.global_position
+	_update_robbery(delta)
+	_update_arrest(delta)
+	_auto_t += delta
+	if _auto_t >= 300.0:
+		_auto_t = 0.0
+		Game.autosave()
 	if _dead:
 		_death_t -= delta
 		if _death_t <= 0.0:
@@ -136,7 +201,6 @@ func _process(delta: float) -> void:
 	if _poi_tick <= 0.0:
 		_poi_tick = 0.5
 		_refresh_poi_markers()
-	# 通缉清零时恢复城市音乐
 	if Game.wanted == 0 and Audio._current_music == "chase":
 		Audio.music("city", 2.5)
 
@@ -149,8 +213,174 @@ func _refresh_poi_markers() -> void:
 		m.has_mission = not missions.available_for(pid).is_empty()
 
 
+# ------------------------------------------------------------------ 抢劫（显式长按 E）
+func _update_robbery(delta: float) -> void:
+	_rob_release_lock = maxf(0.0, _rob_release_lock - delta)
+	_rob_global_cd = maxf(0.0, _rob_global_cd - delta)
+	if _rob_target != null and (not is_instance_valid(_rob_target) or not _rob_target.is_robbable()):
+		_rob_target = null
+		_rob_t = 0.0
+		hud.set_robbery({})
+		return
+	if player == null or player.dead or player.vehicle != null or Game.input_blocked \
+			or Game.arresting or Game.loading:
+		_rob_t = 0.0
+		_rob_target = null
+		hud.set_robbery({})
+		return
+	if _rob_target == null and _rob_global_cd <= 0.0 and _rob_release_lock <= 0.0:
+		_rob_target = _find_rob_target()
+	if _rob_target == null:
+		hud.set_robbery({})
+		return
+	if not _rob_target_ok(_rob_target):
+		_rob_target = null
+		_rob_t = 0.0
+		hud.set_robbery({})
+		return
+	hud.set_robbery({
+		"active": true,
+		"name": Loc.t("prompt.civilian"),
+		"progress": _rob_t,
+		"required": float(Data.crime_val("robbery", "hold_seconds", 0.9)),
+	})
+	if Input.is_action_pressed("interact"):
+		_rob_t += delta
+		if _rob_t >= float(Data.crime_val("robbery", "hold_seconds", 0.9)):
+			_settle_robbery(_rob_target)
+	else:
+		if _rob_t > 0.0:
+			_rob_release_lock = float(Data.crime_val("robbery", "release_lockout", 0.5))
+		_rob_t = 0.0
+
+
+func _find_rob_target() -> Pedestrian:
+	var best: Pedestrian = null
+	var best_score := 999999.0
+	var rng := float(Data.crime_val("robbery", "range_px", 320.0))
+	var dot_min := float(Data.crime_val("robbery", "angle_dot", 0.93))
+	for node in get_tree().get_nodes_in_group("peds"):
+		if not (node is Pedestrian) or not node.is_robbable():
+			continue
+		var ped := node as Pedestrian
+		var d: float = player.global_position.distance_to(ped.global_position)
+		if d > rng:
+			continue
+		var to_me: Vector2 = (ped.global_position - player.global_position).normalized()
+		var dot := to_me.dot(player.aim_dir)
+		if dot < dot_min:
+			continue
+		if _rob_targets.has(ped.get_instance_id()):
+			if float(_rob_targets[ped.get_instance_id()]) > Time.get_unix_time_from_system():
+				continue
+		if bool(Data.crime_val("robbery", "require_line_of_sight", true)):
+			if not Combat.has_line_of_sight(get_world_2d(), player.global_position, ped.global_position, 1):
+				continue
+		var score := d * (1.5 - dot)
+		if score < best_score:
+			best_score = score
+			best = ped
+	return best
+
+
+func _rob_target_ok(ped: Pedestrian) -> bool:
+	var d: float = player.global_position.distance_to(ped.global_position)
+	if d > float(Data.crime_val("robbery", "range_px", 320.0)):
+		return false
+	var dot: float = (ped.global_position - player.global_position).normalized().dot(player.aim_dir)
+	return dot >= float(Data.crime_val("robbery", "angle_dot", 0.93))
+
+
+func _settle_robbery(ped: Pedestrian) -> void:
+	var cash := randi_range(int(Data.crime_val("robbery", "cash_min", 30)),
+		int(Data.crime_val("robbery", "cash_max", 120)))
+	var stars := int(Data.crime_val("robbery", "wanted_add", 1))
+	ped.on_robbed(cash)
+	Game.add_wanted(stars)
+	Game.stats["robbed"] = int(Game.stats.get("robbed", 0)) + 1
+	Game.say(Loc.t("notify.robbed_cash", {"cash": cash, "stars": stars}), Cfg.ACCENT)
+	Audio.sfx("pickup", -6.0, 1.2)
+	_rob_targets[ped.get_instance_id()] = Time.get_unix_time_from_system() \
+		+ float(Data.crime_val("robbery", "target_cooldown", 30.0))
+	_rob_target = null
+	_rob_t = 0.0
+	_rob_release_lock = float(Data.crime_val("robbery", "release_lockout", 0.5))
+	_rob_global_cd = float(Data.crime_val("robbery", "global_cooldown", 1.5))
+	hud.set_robbery({})
+
+
+# ------------------------------------------------------------------ 被捕
+func _update_arrest(delta: float) -> void:
+	if _arresting:
+		_arrest_t -= delta
+		if _arrest_t <= 0.0:
+			_finish_arrest()
+		return
+	if player == null or player.dead or Game.arresting or Game.loading:
+		return
+	if player.vehicle != null:
+		return
+	var max_stars := int(Data.crime_val("arrest", "max_stars", 2))
+	if Game.wanted <= 0 or Game.wanted > max_stars:
+		return
+	var rng := float(Data.crime_val("arrest", "range_px", 110.0))
+	for node in get_tree().get_nodes_in_group("faction_cop"):
+		if not (node is Pedestrian) or node.dead:
+			continue
+		if node.global_position.distance_to(player.global_position) <= rng:
+			_begin_arrest()
+			return
+
+
+func _on_surrender() -> void:
+	if Game.input_blocked or _arresting or player.dead:
+		return
+	var max_stars := int(Data.crime_val("arrest", "max_stars", 2))
+	if Game.wanted <= 0:
+		return
+	if Game.wanted <= max_stars:
+		_begin_arrest()
+	else:
+		Game.add_wanted(1)
+		Game.say(Loc.t("arrest.resisted"), Cfg.RED)
+
+
+func _begin_arrest() -> void:
+	if _arresting or player.dead:
+		return
+	_arresting = true
+	Game.arresting = true
+	player.velocity = Vector2.ZERO
+	_arrest_t = float(Data.crime_val("arrest", "delay", 2.6))
+	_arrest_fine = int(Game.money * float(Data.crime_val("arrest", "fine_ratio", 0.1)))
+	hud.show_arrest(_arrest_fine)
+	Audio.sfx("mission_fail", -6.0, 1.0)
+	Game.say(Loc.t("arrest.surrender"), Cfg.TEXT_DIM)
+
+
+func _finish_arrest() -> void:
+	_arresting = false
+	Game.arresting = false
+	hud.hide_arrest()
+	Game.add_money(-_arrest_fine, false)
+	Game.set_wanted(0)
+	Game.health = Game.max_health
+	Game.health_changed.emit(Game.health, Game.armor)
+	var pos := city.poi_pos("poi.police")
+	if pos == Vector2.ZERO:
+		pos = city.spawn_pos
+	player.respawn_at(_safe_spawn(pos + Vector2(0, 70)))
+	Game.player_pos = player.global_position
+	Game.start_protection(float(Data.crime_val("protection", "after_arrest", 3.0)))
+	Game.say(Loc.t("arrest.sub", {"fine": _arrest_fine}), Cfg.TEXT_DIM)
+	Audio.music("city", 1.5)
+
+
+# ------------------------------------------------------------------ 交互
 func _on_interact() -> void:
-	if player.dead or hud.is_ui_open() or get_tree().paused:
+	if player.dead or Game.input_blocked or get_tree().paused:
+		return
+	if _rob_target != null:
 		return
 	var best := ""
 	var best_d := 140.0
@@ -177,20 +407,28 @@ func _on_interact() -> void:
 	Game.say(Loc.t("poi.flavor." + str(poi.get("type", "shop"))), Cfg.TEXT_DIM)
 
 
+# ------------------------------------------------------------------ 死亡 / 复活
 func _on_player_died() -> void:
 	if _dead:
 		return
 	_dead = true
 	_death_t = 3.2
+	Game.player_dead = true
 	missions.on_player_death()
 	Audio.music("", 0.6)
 	hud.show_death()
-	pause_menu.visible = false
+	if pause_menu.visible:
+		pause_menu.close()
 
 
 func _respawn() -> void:
 	_dead = false
 	hud.hide_death()
+	if missions.has_retry():
+		missions.retry_last_checkpoint()
+		Game.player_dead = false
+		Audio.music("city", 1.5)
+		return
 	var penalty := int(Game.money * 0.1)
 	Game.add_money(-penalty, false)
 	Game.respawn()
@@ -198,8 +436,9 @@ func _respawn() -> void:
 	if pos == Vector2.ZERO:
 		pos = city.spawn_pos
 	Game.say(Loc.t("notify.respawn", {"cost": penalty}), Cfg.RED)
-	player.respawn_at(pos + Vector2(0, 70))
+	player.respawn_at(_safe_spawn(pos + Vector2(0, 70)))
 	Game.player_pos = player.global_position
+	Game.start_protection(float(Data.crime_val("protection", "after_respawn", 3.0)))
 	Audio.music("city", 1.5)
 
 
@@ -207,12 +446,19 @@ func _on_vehicle_entered(_v: Vehicle) -> void:
 	Game.say(Loc.t("notify.drive"), Cfg.TEXT_DIM)
 
 
+# ------------------------------------------------------------------ 输入 / 菜单
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("fullscreen"):
 		Cfg.set_setting("fullscreen", not bool(Cfg.settings.get("fullscreen", false)))
 		return
+	if event.is_action_pressed("reload") and missions.has_retry() and not missions.has_active():
+		missions.retry_last_checkpoint()
+		hud.hide_death()
+		_dead = false
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("pause"):
-		if hud.is_ui_open() or hud.map_open or _dead:
+		if _dead or _arresting or Game.ui_kind != "none":
 			return
 		if pause_menu.visible:
 			_resume()
@@ -222,6 +468,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _open_pause() -> void:
+	pause_menu.set_abandon_enabled(missions.has_active())
 	pause_menu.open()
 	Audio.sfx("ui_click", -10.0, 0.9)
 
@@ -230,21 +477,34 @@ func _resume() -> void:
 	pause_menu.close()
 
 
+func _on_abandon() -> void:
+	if missions.abandon():
+		pause_menu.close()
+
+
 func _quick_load() -> void:
-	if Game.load_game(0):
+	var slot := Game.latest_save_slot()
+	if slot >= 0 and Game.load_game(slot):
+		reload_requested.emit()
+
+
+func _load_slot(slot: int) -> void:
+	if Game.load_game(slot):
 		reload_requested.emit()
 
 
 func _quick_save() -> void:
 	Game.player_pos = player.global_position
-	if Game.save_game(0):
+	if Game.save_game(0, "auto", true):
 		Game.say(Loc.t("notify.saved"), Cfg.ACCENT)
 
 
 func _to_menu() -> void:
 	Game.player_pos = player.global_position
-	Game.save_game(0)
+	Game.autosave()
 	get_tree().paused = false
+	if pause_menu.visible:
+		pause_menu.close()
 	Audio.stop_music(0.8)
 	exit_to_menu.emit()
 
@@ -256,6 +516,29 @@ func _view_state() -> Dictionary:
 	}
 
 
+func _vehicle_state() -> Dictionary:
+	if player == null or player.vehicle == null:
+		return {"active": false}
+	var v := player.vehicle
+	return {
+		"active": true,
+		"type_id": v.type_id,
+		"pos": [v.global_position.x, v.global_position.y],
+		"rotation": v.rotation,
+		"health": v.health,
+		"district_key": city.district_name_at(v.global_position),
+	}
+
+
+func _mission_checkpoint() -> Dictionary:
+	return Game.mission_state.get("checkpoint", {})
+
+
 func _exit_tree() -> void:
 	get_tree().paused = false
+	Game.ui_open = 0
+	Game.ui_kind = "none"
+	Game.ui_stack = []
+	Game.arresting = false
+	Game.loading = false
 	Audio.stop_ambient()

@@ -1,8 +1,10 @@
 class_name Pedestrian
 extends CharacterBody2D
-## 行人 / 帮派 / 警察：闲逛、惊慌逃跑、被抢劫、敌对交火。
+## 行人 / 帮派 / 警察：闲逛、惊慌逃跑、被抢劫、敌对交火、低星逮捕。
 
 signal died(ped: Pedestrian)
+
+const DIR_ROW := {"down": 0, "left": 1, "right": 2, "up": 3}
 
 var faction := "civilian"
 var health := 60.0
@@ -20,19 +22,25 @@ var can_shoot := false
 var weapon_id := "pistol"
 var attack_range := 560.0
 var fire_cd := 0.0
-var sprite: Sprite2D
+var sprite: AnimatedSprite2D
 var collision: CollisionShape2D
 
 var _think := 0.0
 var _idle := 0.0
-var _rob_t := 0.0
 var _walk_t := 0.0
 var _despawn_t := 0.0
 var _shoot_flash := 0.0
+var _shoot_anim := 0.0
 var _stuck := 0.0
+var _surrender_t := 0.0
+var _surrender_cash := 0
+var _face := "down"
+var _shoot_dir := "down"
 var in_vehicle := false
 var variant := 0
 var killed_by_player := false
+var robbable := true
+var mission_npc := false
 
 
 func _ready() -> void:
@@ -45,39 +53,47 @@ func _ready() -> void:
 	var shape := CircleShape2D.new()
 	shape.radius = 10.0
 	collision.shape = shape
-	collision.position = Vector2(0, 6)
+	collision.position = Vector2(0, -5)
 	add_child(collision)
 
-	sprite = Sprite2D.new()
-	sprite.texture = _pick_texture()
-	sprite.hframes = 2
-	sprite.frame = 0
-	sprite.position = Vector2(0, -2)
+	sprite = AnimatedSprite2D.new()
+	var look := _pick_look()
+	sprite.sprite_frames = ActorFrames.get_frames(str(look["path"]))
+	sprite.animation = "idle_down"
+	sprite.position = Vector2(0, -13)
+	sprite.modulate = look["mod"]
+	sprite.z_index = 1
 	add_child(sprite)
+	sprite.play("idle_down")
 
 	anchor = global_position
 	target = global_position
 	_think = randf_range(0.2, 1.5)
 
 
-func _pick_texture() -> Texture2D:
+func _pick_look() -> Dictionary:
 	match faction:
 		"cop":
-			return preload("res://assets/art/cop.png")
+			return {"path": "res://assets/art/kit/characters/chr_cop.png", "mod": Color.WHITE}
 		"swat":
-			return preload("res://assets/art/swat.png")
+			return {"path": "res://assets/art/kit/characters/chr_cop.png", "mod": Color(0.55, 0.62, 0.82)}
 		"gang":
-			return preload("res://assets/art/gang.png")
+			return {"path": "res://assets/art/kit/characters/chr_thug.png", "mod": Color.WHITE}
 		"robber":
-			return preload("res://assets/art/worker.png")
+			return {"path": "res://assets/art/kit/characters/chr_thug.png", "mod": Color(0.95, 0.75, 0.70)}
+		"paramedic":
+			return {"path": "res://assets/art/kit/characters/chr_paramedic.png", "mod": Color.WHITE}
 		_:
-			var paths := [
-				"res://assets/art/ped_1.png", "res://assets/art/ped_2.png",
-				"res://assets/art/ped_3.png", "res://assets/art/ped_4.png",
-				"res://assets/art/ped_5.png",
+			var variants := [
+				["res://assets/art/kit/characters/chr_civilian_a.png", Color(1, 1, 1)],
+				["res://assets/art/kit/characters/chr_civilian_b.png", Color(1, 1, 1)],
+				["res://assets/art/kit/characters/chr_civilian_a.png", Color(0.90, 0.90, 0.95)],
+				["res://assets/art/kit/characters/chr_civilian_b.png", Color(0.95, 0.90, 0.85)],
+				["res://assets/art/kit/characters/chr_civilian_a.png", Color(1.00, 0.92, 0.85)],
+				["res://assets/art/kit/characters/chr_civilian_b.png", Color(0.90, 0.95, 0.90)],
 			]
-			variant = randi() % paths.size()
-			return load(paths[variant])
+			variant = randi() % variants.size()
+			return {"path": variants[variant][0], "mod": variants[variant][1]}
 
 
 func setup(f: String, pos: Vector2, atk: Vector2 = Vector2.ZERO) -> void:
@@ -130,6 +146,15 @@ func _physics_process(delta: float) -> void:
 	fire_cd = maxf(0.0, fire_cd - delta)
 	scared = maxf(0.0, scared - delta)
 	_shoot_flash = maxf(0.0, _shoot_flash - delta)
+	_shoot_anim = maxf(0.0, _shoot_anim - delta)
+	if _surrender_t > 0.0:
+		_surrender_t -= delta
+		velocity = velocity.move_toward(Vector2.ZERO, 1200.0 * delta)
+		if _surrender_t <= 0.0:
+			_finish_surrender()
+		move_and_slide()
+		_animate(delta)
+		return
 	if in_vehicle:
 		velocity = Vector2.ZERO
 		return
@@ -151,14 +176,31 @@ func _physics_process(delta: float) -> void:
 		_cleanup_far()
 
 
-func _animate(delta: float) -> void:
+func _dir_from_vec(v: Vector2, fallback: String = "down") -> String:
+	if v.length() < 0.01:
+		return fallback
+	if absf(v.x) > absf(v.y):
+		return "right" if v.x > 0.0 else "left"
+	return "down" if v.y > 0.0 else "up"
+
+
+func _animate(_delta: float) -> void:
 	var spd := velocity.length()
-	if spd > 12.0:
-		_walk_t += delta * (12.0 if spd > 120.0 else 7.5)
-		sprite.frame = int(_walk_t) % 2
-		sprite.rotation = velocity.angle() + PI * 0.5
-	else:
-		sprite.frame = 0
+	var dir := _face
+	if _shoot_anim > 0.0:
+		dir = _shoot_dir
+	elif spd > 12.0:
+		dir = _dir_from_vec(velocity, _face)
+		_face = dir
+	elif _surrender_t > 0.0:
+		var players := get_tree().get_nodes_in_group("player")
+		if not players.is_empty():
+			dir = _dir_from_vec(players[0].global_position - global_position, _face)
+			_face = dir
+	var anim := "shoot_" + dir if _shoot_anim > 0.0 else (("walk_" if spd > 12.0 else "idle_") + dir)
+	sprite.speed_scale = 1.3 if spd > 120.0 else 1.0
+	if sprite.animation != anim or not sprite.is_playing():
+		sprite.play(anim)
 
 
 func _move_toward_point(p: Vector2, speed_mul: float, delta: float) -> void:
@@ -167,7 +209,6 @@ func _move_toward_point(p: Vector2, speed_mul: float, delta: float) -> void:
 		velocity = velocity.move_toward(Vector2.ZERO, 600.0 * delta)
 		return
 	dir = dir.normalized()
-	# 简易避障
 	var space := get_world_2d().direct_space_state
 	var q := PhysicsRayQueryParameters2D.create(global_position, global_position + dir * 46.0, 1)
 	var res := space.intersect_ray(q)
@@ -189,8 +230,6 @@ func _civilian_ai(delta: float) -> void:
 		state = "flee"
 		return
 	state = "wander"
-	# 被持枪瞄准 → 抢劫
-	_check_robbery(delta)
 	if _idle > 0.0:
 		_idle -= delta
 		velocity = velocity.move_toward(Vector2.ZERO, 700.0 * delta)
@@ -206,40 +245,43 @@ func _civilian_ai(delta: float) -> void:
 	_move_toward_point(target, 0.55, delta)
 
 
-func _check_robbery(delta: float) -> void:
+## 被玩家抢劫：举手 0.6 秒 → 丢弃现金 → 逃跑。
+func on_robbed(cash: int) -> void:
+	if dead:
+		return
+	_surrender_t = 0.6
+	_surrender_cash = cash
+	velocity = Vector2.ZERO
+	state = "surrender"
+
+
+func _finish_surrender() -> void:
+	if _surrender_cash > 0:
+		_drop_cash(_surrender_cash)
+		_surrender_cash = 0
+	scared = float(Data.crime_val("robbery", "flee_seconds", 8.0))
 	var players := get_tree().get_nodes_in_group("player")
-	if players.is_empty():
-		return
-	var p = players[0]
-	if p.vehicle != null or p.dead:
-		_rob_t = 0.0
-		return
-	var d: float = p.global_position.distance_to(global_position)
-	if d < 320.0:
-		var to_me: Vector2 = (global_position - p.global_position).normalized()
-		if to_me.dot(p.aim_dir) > 0.93:
-			_rob_t += delta
-			if _rob_t > 1.1:
-				_rob_t = 0.0
-				_drop_cash()
-				scared = 9.0
-				threat = p.global_position
-				Game.add_wanted(1)
-				Game.stats["robbed"] = int(Game.stats.get("robbed", 0)) + 1
-				Game.say(Loc.t("notify.robbed"), Cfg.ACCENT)
-				Audio.sfx("pickup", -6.0, 1.2)
-			return
-	_rob_t = maxf(0.0, _rob_t - delta * 2.0)
+	if not players.is_empty():
+		threat = players[0].global_position
+	state = "flee"
 
 
-func _drop_cash() -> void:
+func _drop_cash(amount: int = -1) -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
+	var value := amount if amount >= 0 else randi_range(
+		int(Data.crime_val("robbery", "cash_min", 30)),
+		int(Data.crime_val("robbery", "cash_max", 120)))
 	var pickup := Pickup.new()
 	parent.add_child(pickup)
-	pickup.setup("cash", global_position + Vector2(0, 12), randi_range(30, 120))
+	pickup.setup("cash", global_position + Vector2(0, 2), value)
 	Effects.instance.cash_burst(global_position)
+
+
+func is_robbable() -> bool:
+	return not dead and not in_vehicle and robbable and not mission_npc \
+		and faction == "civilian" and state != "surrender"
 
 
 func _cop_ai(delta: float) -> void:
@@ -263,10 +305,18 @@ func _cop_ai(delta: float) -> void:
 		target_pos = p.vehicle.global_position
 	var d := global_position.distance_to(target_pos)
 	state = "chase"
+	var arrest_stars := int(Data.crime_val("arrest", "max_stars", 2))
+	var arrest_range := float(Data.crime_val("arrest", "range_px", 110.0))
+	if Game.wanted <= arrest_stars and p.vehicle == null and d <= arrest_range and not Game.arresting:
+		state = "arrest"
+		velocity = velocity.move_toward(Vector2.ZERO, 1200.0 * delta)
+		_face = _dir_from_vec(target_pos - global_position, _face)
+		_animate(delta)
+		return
 	if d > 1.0:
 		var face_dir := (target_pos - global_position).normalized()
 		if velocity.length() < 20.0:
-			sprite.rotation = face_dir.angle() + PI * 0.5
+			_face = _dir_from_vec(face_dir, _face)
 	if d > 380.0:
 		_move_toward_point(target_pos, 0.95, delta)
 	else:
@@ -317,6 +367,9 @@ func _try_shoot(target_player, delta: float, chance: float) -> void:
 		return
 	var spread := deg_to_rad(randf_range(3.5, 7.5))
 	dir = dir.rotated(randf_range(-spread, spread))
+	_shoot_dir = _dir_from_vec(dir, _face)
+	_face = _shoot_dir
+	_shoot_anim = 0.18
 	var res := Combat.hitscan(get_world_2d(), origin, dir, float(wd.get("range", 800.0)) * 0.8,
 		float(wd.get("damage", 18.0)) * 0.85, 1 | 2, [get_rid()])
 	Effects.instance.tracer(origin, res["point"], Color(1.0, 0.75, 0.5))
@@ -359,6 +412,8 @@ func _die(source = null) -> void:
 	dead = true
 	collision.set_deferred("disabled", true)
 	remove_from_group("peds")
+	sprite.play("idle_down")
+	sprite.pause()
 	sprite.rotation += PI * 0.5
 	sprite.modulate = Color(0.65, 0.55, 0.55)
 	Effects.instance.blood(global_position, Vector2.ZERO)

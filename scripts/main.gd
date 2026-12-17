@@ -32,6 +32,7 @@ func show_menu() -> void:
 	add_child(menu)
 	menu.start_new.connect(_start_new)
 	menu.continue_game.connect(_continue_game)
+	menu.load_slot_requested.connect(_load_slot)
 	menu.quit_game.connect(func() -> void: get_tree().quit())
 	Audio.stop_ambient()
 	Audio.music("menu", 1.0)
@@ -55,12 +56,19 @@ func _continue_game() -> void:
 	_launch_game()
 
 
+func _load_slot(slot: int) -> void:
+	if not Game.load_game(slot):
+		return
+	_launch_game()
+
+
 func _launch_game() -> void:
 	if is_instance_valid(menu):
 		menu.queue_free()
 		menu = null
 	Audio.stop_music(0.4)
 	get_tree().paused = false
+	Game.loading = true
 	var scene: PackedScene = load("res://scenes/game.tscn")
 	game = scene.instantiate()
 	add_child(game)

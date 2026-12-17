@@ -1,6 +1,6 @@
 class_name MissionManager
 extends Node
-## 任务系统：主线链、支线委托、随机事件；数据驱动步骤推进。
+## 任务系统：主线链、支线委托、随机事件、检查点与失败重试；数据驱动步骤推进。
 
 signal objective_changed(text: String)
 signal mission_started(data: Dictionary)
@@ -18,10 +18,14 @@ var progress: Dictionary = {}
 var state := "idle"
 var _enemies: Array = []
 var _pickups: Array = []
-var _spawned_vehicle: Vehicle = null
+var _vehicle_map: Dictionary = {}
 var _time_left := 0.0
+var _step_time_left := 0.0
+var _stop_t := 0.0
+var _interact_t := 0.0
 var _ambient_timer := 150.0
-var _complete_popup_t := 0.0
+var _retry: Dictionary = {}
+var _retry_ready := false
 
 
 func setup(c: CityData, p: Player, s: Spawner, h: HUD, m: MissionMarker) -> void:
@@ -35,21 +39,45 @@ func setup(c: CityData, p: Player, s: Spawner, h: HUD, m: MissionMarker) -> void
 	var st := Game.mission_state
 	if str(st.get("active", "")) != "":
 		resume_active()
-	_ambient_timer = randf_range(90.0, 150.0)
+	else:
+		_maybe_auto_start()
+	_ambient_timer = randf_range(60.0, 110.0)
+
+
+func _maybe_auto_start() -> void:
+	if bool(Game.mission_state.get("auto_started", false)):
+		return
+	if int(Game.mission_state.get("main_index", 0)) > 0:
+		return
+	for m in Data.missions:
+		var mission: Dictionary = m
+		if str(mission.get("kind", "")) != "main" or not bool(mission.get("auto_start", false)):
+			continue
+		if int(mission.get("order", 0)) != 0:
+			continue
+		Game.mission_state["auto_started"] = true
+		call_deferred("begin", mission, 0)
 
 
 func _process(delta: float) -> void:
 	if state == "active":
+		if Game.arresting or Game.loading or hud == null:
+			return
 		if _time_left > 0.0:
 			_time_left -= delta
 			if _time_left <= 0.0:
 				fail_mission("timeout")
 				return
-		_check_step()
+		if _step_time_left > 0.0:
+			_step_time_left -= delta
+			if _step_time_left <= 0.0:
+				fail_mission("timeout")
+				return
+		_check_step(delta)
 	elif state == "idle":
 		_ambient_timer -= delta
 		if _ambient_timer <= 0.0:
-			_ambient_timer = randf_range(160.0, 280.0)
+			_ambient_timer = randf_range(150.0, 260.0)
 			_try_ambient()
 	if marker and marker.active:
 		marker.queue_redraw()
@@ -60,12 +88,17 @@ func available_for(poi_id: String) -> Array:
 	var out: Array = []
 	var st := Game.mission_state
 	var completed: Array = st.get("completed", [])
+	var cooldowns: Dictionary = st.get("cooldowns", {})
+	var now := Time.get_unix_time_from_system()
 	for m in Data.missions:
 		var mission: Dictionary = m
 		if str(mission.get("giver", "")) != poi_id:
 			continue
 		var id := str(mission.get("id", ""))
-		if completed.has(id):
+		var repeatable := bool(mission.get("repeatable", false))
+		if completed.has(id) and not repeatable:
+			continue
+		if repeatable and float(cooldowns.get(id, 0.0)) > now:
 			continue
 		if str(mission.get("kind", "side")) == "main":
 			if int(mission.get("order", 0)) != int(st.get("main_index", 0)):
@@ -89,44 +122,105 @@ func current_objective() -> String:
 	return ""
 
 
+func current_title() -> String:
+	return Loc.t(str(active_mission.get("title", ""))) if not active_mission.is_empty() else ""
+
+
+func current_time_left() -> float:
+	if not active_mission.is_empty() and state == "active":
+		if _step_time_left > 0.0:
+			return _step_time_left
+		return _time_left
+	return 0.0
+
+
+func _step_target(st: Dictionary) -> Vector2:
+	if st.has("require_vehicle"):
+		var v: Vehicle = _vehicle_map.get(str(st["require_vehicle"]), null)
+		if is_instance_valid(v):
+			return v.global_position
+	if str(st.get("type", "")) == "vehicle_enter":
+		var mv: Vehicle = _vehicle_map.get("mission", null)
+		if is_instance_valid(mv):
+			return mv.global_position
+	var target := str(st.get("target", ""))
+	if target.begins_with("poi."):
+		var base := city.poi_pos(target)
+		var off: Array = st.get("offset", [0, 0])
+		return base + Vector2(float(off[0]), float(off[1]))
+	var pa: Array = st.get("pos", [0, 0])
+	return Vector2(float(pa[0]), float(pa[1]))
+
+
 func current_target_pos() -> Vector2:
 	if active_mission.is_empty():
 		return Vector2.ZERO
 	var steps: Array = active_mission.get("steps", [])
 	if step_index >= steps.size():
 		return Vector2.ZERO
+	return _step_target(steps[step_index])
+
+
+func mission_interact_state() -> Dictionary:
+	if state != "active" or active_mission.is_empty():
+		return {}
+	var steps: Array = active_mission.get("steps", [])
+	if step_index >= steps.size():
+		return {}
 	var st: Dictionary = steps[step_index]
-	var target := str(st.get("target", ""))
-	if target.begins_with("poi."):
-		return city.poi_pos(target)
-	var pa: Array = st.get("pos", [0, 0])
-	return Vector2(float(pa[0]), float(pa[1]))
-
-
-func current_title() -> String:
-	return Loc.t(str(active_mission.get("title", ""))) if not active_mission.is_empty() else ""
+	if str(st.get("type", "")) != "interact":
+		return {}
+	if player == null or player.vehicle != null or Game.input_blocked:
+		return {}
+	var target := _step_target(st)
+	if player.global_position.distance_to(target) > float(st.get("radius", 96.0)):
+		return {}
+	return {
+		"active": true,
+		"progress": _interact_t,
+		"required": float(st.get("hold_seconds", 1.5)),
+		"text": Loc.t(str(st.get("obj", ""))),
+	}
 
 
 # ------------------------------------------------------------------ 开始
 func offer(mission: Dictionary) -> void:
 	if mission.is_empty() or state != "idle":
 		return
+	var first_steps: Array = mission.get("steps", [])
+	var starts_with_dialog := not first_steps.is_empty() \
+		and str((first_steps[0] as Dictionary).get("type", "")) == "dialogue"
 	var lines: Array = mission.get("dialog_start", [])
-	if lines.is_empty():
-		begin(mission)
+	if lines.is_empty() or starts_with_dialog:
+		begin(mission, _accept_index(mission))
 	else:
 		state = "dialog"
-		hud.show_dialog(lines, func() -> void: begin(mission))
+		hud.show_dialog(lines, func() -> void: begin(mission, _accept_index(mission)))
 
 
-func begin(mission: Dictionary) -> void:
+func _accept_index(mission: Dictionary) -> int:
+	var sid := str(mission.get("accept_step", ""))
+	if sid == "":
+		return 0
+	var steps: Array = mission.get("steps", [])
+	for i in steps.size():
+		if str((steps[i] as Dictionary).get("id", "")) == sid:
+			return i
+	return 0
+
+
+func begin(mission: Dictionary, start_index: int = -1) -> void:
+	if mission.is_empty():
+		return
 	active_mission = mission
-	step_index = 0
+	step_index = clamp(start_index if start_index >= 0 else 0, 0, maxi(0, (mission.get("steps", []) as Array).size() - 1))
 	progress = {"kills": 0, "collected": 0}
 	state = "active"
 	_time_left = float(mission.get("time_limit", 0.0))
+	_step_time_left = 0.0
+	_vehicle_map.clear()
 	Game.mission_state["active"] = str(mission.get("id", ""))
-	Game.mission_state["step"] = 0
+	Game.mission_state["step"] = step_index
 	Game.mission_state["progress"] = progress
 	var sw := int(mission.get("start_wanted", 0))
 	if sw > Game.wanted:
@@ -147,6 +241,9 @@ func resume_active() -> void:
 	progress = Game.mission_state.get("progress", {"kills": 0, "collected": 0})
 	state = "active"
 	_time_left = float(mission.get("time_limit", 0.0))
+	_step_time_left = 0.0
+	_retry = Game.mission_state.get("checkpoint", {})
+	_retry_ready = not _retry.is_empty()
 	_begin_step(true)
 
 
@@ -155,17 +252,17 @@ func _begin_step(resume: bool = false) -> void:
 	if step_index >= steps.size():
 		_complete_mission()
 		return
-	_enemies.clear()
-	_pickups.clear()
-	_spawned_vehicle = null
+	_cleanup_step()
 	var st: Dictionary = steps[step_index]
-	var target := current_target_pos()
+	_stop_t = 0.0
+	_interact_t = 0.0
+	_step_time_left = float(st.get("time_limit", 0.0))
+	var target := _step_target(st)
 	var obj := Loc.t(str(st.get("obj", "")))
 	objective_changed.emit(obj)
 	if hud:
 		hud.set_objective(obj)
-	if marker:
-		marker.set_target(target, obj)
+	_show_tutorial(str(st.get("tutorial", "")))
 	Game.mission_state["step"] = step_index
 	Game.mission_state["progress"] = progress
 	match str(st.get("type", "goto")):
@@ -193,12 +290,46 @@ func _begin_step(resume: bool = false) -> void:
 				_pickups.append(pk)
 		"steal":
 			var vid := str(st.get("vehicle", "sports"))
-			var pos := city.nearest_road_point(target) + Vector2(0, 24)
-			_spawned_vehicle = spawner.spawn_vehicle(vid, pos, PI)
-			_spawned_vehicle.paper_driver = false
-	if str(st.get("type", "")) == "goto" or str(st.get("type", "")) == "talk":
-		# 到达提示
-		pass
+			_spawn_key_vehicle("steal", vid, target, 0.0)
+		"dialogue":
+			var lines: Array = st.get("dialog", [])
+			if not lines.is_empty() and hud:
+				hud.show_dialog(lines, _on_step_dialog_done)
+		"vehicle_enter":
+			var def: Dictionary = st.get("spawn_vehicle", {})
+			if not def.is_empty() and not _has_vehicle(str(def.get("key", "mission"))):
+				_spawn_key_vehicle(str(def.get("key", "mission")), str(def.get("id", "sedan")), target, 0.0)
+	if bool(st.get("checkpoint", false)) and not resume:
+		_save_checkpoint()
+	if marker:
+		marker.set_target(_step_target(st), obj)
+
+
+func _cleanup_step() -> void:
+	for e in _enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	_enemies.clear()
+	for pk in _pickups:
+		if is_instance_valid(pk):
+			pk.queue_free()
+	_pickups.clear()
+
+
+func _show_tutorial(id: String) -> void:
+	if id == "" or hud == null:
+		return
+	var seen: Dictionary = Game.mission_state.get("tutorial_seen", {})
+	if bool(seen.get(id, false)):
+		return
+	seen[id] = true
+	Game.mission_state["tutorial_seen"] = seen
+	hud.show_tutorial("tutorial." + id)
+
+
+func _on_step_dialog_done() -> void:
+	if state == "active":
+		_advance()
 
 
 func _on_enemy_died(_ped) -> void:
@@ -221,12 +352,12 @@ func _on_pickup_taken(_pickup) -> void:
 			_advance()
 
 
-func _check_step() -> void:
+func _check_step(delta: float) -> void:
 	var steps: Array = active_mission.get("steps", [])
 	if step_index >= steps.size():
 		return
 	var st: Dictionary = steps[step_index]
-	var target := current_target_pos()
+	var target := _step_target(st)
 	var radius := float(st.get("radius", 140.0))
 	var ppos: Vector2 = player.global_position
 	if player.vehicle != null:
@@ -236,6 +367,50 @@ func _check_step() -> void:
 		"goto", "talk":
 			if dist < radius:
 				_advance()
+		"dialogue":
+			pass
+		"vehicle_enter":
+			var key := str((st.get("spawn_vehicle", {}) as Dictionary).get("key", "mission"))
+			var v: Vehicle = _vehicle_map.get(key, null)
+			if not is_instance_valid(v) or v.destroyed_flag:
+				if v != null:
+					fail_mission("vehicle_destroyed")
+				return
+			if player.vehicle == v:
+				_advance()
+		"vehicle_arrive":
+			var key2 := str(st.get("require_vehicle", ""))
+			var v2: Vehicle = _vehicle_map.get(key2, null)
+			if key2 != "" and (not is_instance_valid(v2) or v2.destroyed_flag):
+				fail_mission("vehicle_destroyed")
+				return
+			if key2 != "" and player.vehicle != v2:
+				_stop_t = 0.0
+				return
+			if dist < radius and player.vehicle != null and absf(player.vehicle.speed) < 26.0:
+				_stop_t += delta
+				if _stop_t >= float(st.get("stop_seconds", 1.0)):
+					_advance()
+			else:
+				_stop_t = 0.0
+		"interact":
+			if player.vehicle != null:
+				_interact_t = 0.0
+				return
+			if dist > radius:
+				_interact_t = 0.0
+				return
+			if Input.is_action_pressed("interact") and not Game.input_blocked:
+				_interact_t += delta
+				if _interact_t >= float(st.get("hold_seconds", 1.5)):
+					_interact_t = 0.0
+					var after: Dictionary = st.get("spawn_after", {})
+					if not after.is_empty():
+						_spawn_key_vehicle(str(after.get("key", "mission_old")),
+							str(after.get("id", "sedan2")), target, 0.0)
+					_advance()
+			else:
+				_interact_t = 0.0
 		"deliver":
 			var need_vehicle := bool(st.get("need_vehicle", false))
 			if need_vehicle and player.vehicle == null:
@@ -243,7 +418,7 @@ func _check_step() -> void:
 			if dist < radius:
 				_advance()
 		"steal":
-			if player.vehicle != null and (dist < radius + 260.0):
+			if player.vehicle != null and dist < radius + 260.0:
 				_advance()
 		"escape":
 			if Game.wanted == 0:
@@ -252,7 +427,27 @@ func _check_step() -> void:
 			pass
 
 
+func _spawn_key_vehicle(key: String, id: String, at: Vector2, rot: float) -> Vehicle:
+	var existing: Vehicle = _vehicle_map.get(key, null)
+	if is_instance_valid(existing) and not existing.destroyed_flag:
+		return existing
+	var pos := city.nearest_road_point(at)
+	var v := spawner.spawn_vehicle(id, pos, rot)
+	_vehicle_map[key] = v
+	v.destroyed.connect(func(_v: Vehicle) -> void:
+		if state == "active" and _vehicle_map.get(key, null) == v:
+			fail_mission("vehicle_destroyed"))
+	return v
+
+
+func _has_vehicle(key: String) -> bool:
+	var v: Vehicle = _vehicle_map.get(key, null)
+	return is_instance_valid(v) and not v.destroyed_flag
+
+
 func _advance() -> void:
+	if state != "active":
+		return
 	step_index += 1
 	Game.mission_state["step"] = step_index
 	if step_index >= (active_mission.get("steps", []) as Array).size():
@@ -270,6 +465,10 @@ func _complete_mission() -> void:
 	var id := str(mission.get("id", ""))
 	var reward: Dictionary = mission.get("reward", {})
 	var money := int(reward.get("money", 0))
+	var bonus := int(maxf(0.0, _time_left) * float(mission.get("bonus_per_second", 0)))
+	if bonus > 0:
+		Game.say(Loc.t("mission.bonus", {"n": bonus}), Cfg.ACCENT)
+	money += bonus
 	if money > 0:
 		Game.add_money(money)
 	if reward.has("weapon"):
@@ -286,30 +485,39 @@ func _complete_mission() -> void:
 	Game.mission_state["completed"] = completed
 	if str(mission.get("kind", "side")) == "main":
 		Game.mission_state["main_index"] = int(Game.mission_state.get("main_index", 0)) + 1
+	var cooldown := float(mission.get("cooldown", 0.0))
+	if cooldown > 0.0:
+		var cds: Dictionary = Game.mission_state.get("cooldowns", {})
+		cds[id] = Time.get_unix_time_from_system() + cooldown
+		Game.mission_state["cooldowns"] = cds
 	Game.mission_state["active"] = ""
 	Game.mission_state["step"] = 0
 	Game.mission_state["progress"] = {}
+	Game.mission_state["checkpoint"] = {}
+	_retry = {}
+	_retry_ready = false
 	Audio.sfx("mission_complete", 0.0)
 	if marker:
 		marker.clear()
 	if hud:
 		hud.set_objective("")
 		hud.hide_dialog()
-		hud.show_mission_result(mission, true, _reward_text(reward))
+		hud.show_mission_result(mission, true, _reward_text(reward, bonus))
 	var lines: Array = mission.get("dialog_done", [])
 	if not lines.is_empty() and hud:
 		hud.show_dialog(lines, func() -> void: pass)
 	mission_finished.emit(mission, true)
 	active_mission = {}
-	_enemies.clear()
-	_pickups.clear()
-	_spawned_vehicle = null
+	_cleanup_step()
+	_vehicle_map.clear()
+	Game.autosave()
 
 
-func _reward_text(reward: Dictionary) -> String:
+func _reward_text(reward: Dictionary, bonus: int = 0) -> String:
 	var parts: Array = []
-	if int(reward.get("money", 0)) > 0:
-		parts.append("$%d" % int(reward["money"]))
+	var money := int(reward.get("money", 0)) + bonus
+	if money > 0:
+		parts.append("$%d" % money)
 	if reward.has("weapon"):
 		parts.append(Loc.t("weapon." + str(reward["weapon"])))
 	if reward.has("armor"):
@@ -336,15 +544,104 @@ func fail_mission(reason: String) -> void:
 		hud.set_objective("")
 		hud.hide_dialog()
 		hud.show_mission_result(mission, false, Loc.t("mission.failed." + reason))
+		if not _retry.is_empty():
+			hud.show_retry_hint()
 	Audio.sfx("mission_fail", 0.0)
-	for e in _enemies:
-		if is_instance_valid(e):
-			e.queue_free()
-	_enemies.clear()
-	_pickups.clear()
-	_spawned_vehicle = null
+	_retry_ready = not _retry.is_empty()
+	_cleanup_step()
+	mission_finished.emit(mission, false)
+
+
+func has_retry() -> bool:
+	return _retry_ready and not _retry.is_empty()
+
+
+func retry_last_checkpoint() -> bool:
+	if _retry.is_empty():
+		return false
+	var mission := Data.mission_by_id(str(_retry.get("mission", "")))
+	if mission.is_empty():
+		return false
+	active_mission = mission
+	state = "active"
+	step_index = int(_retry.get("step", 0))
+	progress = _retry.get("progress", {"kills": 0, "collected": 0})
+	Game.mission_state["active"] = str(mission.get("id", ""))
+	Game.mission_state["step"] = step_index
+	Game.mission_state["progress"] = progress
+	Game.mission_state["failed"] = (Game.mission_state.get("failed", []) as Array).filter(
+		func(x): return str(x) != str(mission.get("id", "")))
+	_time_left = float(mission.get("time_limit", 0.0))
+	_step_time_left = 0.0
+	var pp: Array = _retry.get("player_pos", [player.global_position.x, player.global_position.y])
+	Game.health = float(_retry.get("health", Game.max_health))
+	Game.armor = float(_retry.get("armor", 0.0))
+	Game.set_wanted(int(_retry.get("wanted", 0)))
+	Game.player_dead = false
+	Game.start_protection(float(Data.crime_val("protection", "after_respawn", 3.0)))
+	player.respawn_at(Vector2(float(pp[0]), float(pp[1])))
+	Game.health_changed.emit(Game.health, Game.armor)
+	for key in (_retry.get("vehicles", {}) as Dictionary).keys():
+		var vd: Dictionary = _retry["vehicles"][key]
+		var pos2: Array = vd.get("pos", [0, 0])
+		var v := _spawn_key_vehicle(str(key), str(vd.get("id", "sedan")),
+			Vector2(float(pos2[0]), float(pos2[1])), float(vd.get("rotation", 0.0)))
+		if is_instance_valid(v):
+			v.health = float(vd.get("health", v.max_health))
+			v.global_position = Vector2(float(pos2[0]), float(pos2[1]))
+			v.rotation = float(vd.get("rotation", 0.0))
+	_begin_step(true)
+	_retry_ready = not _retry.is_empty()
+	if hud:
+		hud.hide_retry_hint()
+	return true
+
+
+func _save_checkpoint() -> void:
+	var vehicles := {}
+	for key in _vehicle_map.keys():
+		var v: Vehicle = _vehicle_map[key]
+		if is_instance_valid(v) and not v.destroyed_flag:
+			vehicles[str(key)] = {"id": v.type_id, "pos": [v.global_position.x, v.global_position.y],
+				"rotation": v.rotation, "health": v.health}
+	_retry = {
+		"mission": str(active_mission.get("id", "")),
+		"step": step_index,
+		"progress": progress.duplicate(true),
+		"player_pos": [player.global_position.x, player.global_position.y],
+		"health": Game.health,
+		"armor": Game.armor,
+		"wanted": Game.wanted,
+		"vehicles": vehicles,
+	}
+	_retry_ready = true
+	Game.mission_state["checkpoint"] = _retry
+
+
+func abandon() -> bool:
+	if not has_active():
+		return false
+	var id := str(active_mission.get("id", ""))
+	var mission := active_mission
+	state = "idle"
+	Game.mission_state["active"] = ""
+	Game.mission_state["step"] = 0
+	Game.mission_state["progress"] = {}
+	Game.mission_state["checkpoint"] = {}
+	_retry = {}
+	_retry_ready = false
+	if marker:
+		marker.clear()
+	if hud:
+		hud.set_objective("")
+		hud.hide_dialog()
+		hud.hide_retry_hint()
+	Audio.sfx("mission_fail", -4.0)
+	Game.say(Loc.t("mission.abandoned"), Cfg.TEXT_DIM)
+	_cleanup_step()
 	active_mission = {}
 	mission_finished.emit(mission, false)
+	return true
 
 
 func on_player_death() -> void:
@@ -355,6 +652,8 @@ func on_player_death() -> void:
 func _try_ambient() -> void:
 	if state != "idle" or has_active():
 		return
+	var now := Time.get_unix_time_from_system()
+	var cds: Dictionary = Game.mission_state.get("cooldowns", {})
 	for m in Data.missions:
 		var mission: Dictionary = m
 		if str(mission.get("kind", "")) != "ambient":
@@ -362,13 +661,17 @@ func _try_ambient() -> void:
 		var id := str(mission.get("id", ""))
 		var completed: Array = Game.mission_state.get("completed", [])
 		var failed: Array = Game.mission_state.get("failed", [])
-		if completed.has(id) or failed.has(id):
+		if completed.has(id) and not bool(mission.get("repeatable", false)):
+			continue
+		if failed.has(id):
+			continue
+		if float(cds.get(id, 0.0)) > now:
 			continue
 		var target := str((mission.get("steps", [{}]) as Array)[0].get("target", ""))
 		var pos := city.poi_pos(target)
 		if player.global_position.distance_to(pos) < 3000.0:
 			Game.say(Loc.t("notify.ambient", {"name": Loc.t(str(mission.get("title", "")))}), Cfg.ACCENT)
-			begin(mission)
+			begin(mission, 0)
 			return
 
 

@@ -19,43 +19,42 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 12)
 	add_child(v)
 	var title := Label.new()
-	title.text = Loc.t("settings.title")
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", Cfg.ACCENT)
 	v.add_child(title)
+	Loc.bind(title, "settings.title")
 
 	var lang_row := HBoxContainer.new()
 	lang_row.add_theme_constant_override("separation", 12)
 	v.add_child(lang_row)
 	var lang_lbl := Label.new()
-	lang_lbl.text = Loc.t("settings.language")
 	lang_lbl.custom_minimum_size = Vector2(220, 0)
 	lang_row.add_child(lang_lbl)
+	Loc.bind(lang_lbl, "settings.language")
 	_lang_btn = Button.new()
 	_lang_btn.text = "中文 / English"
 	_lang_btn.pressed.connect(func() -> void:
 		Loc.toggle_language()
-		_refresh_labels())
+		Loc.refresh_bindings())
 	lang_row.add_child(_lang_btn)
 
 	var vols := [
-		["master", Loc.t("settings.master")], ["music", Loc.t("settings.music")],
-		["sfx", Loc.t("settings.sfx")],
+		["master", "settings.master"], ["music", "settings.music"], ["sfx", "settings.sfx"],
 	]
 	for item in vols:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		v.add_child(row)
 		var lbl := Label.new()
-		lbl.text = item[1]
 		lbl.custom_minimum_size = Vector2(220, 0)
 		row.add_child(lbl)
+		Loc.bind(lbl, str(item[1]))
 		var slider := HSlider.new()
 		slider.min_value = 0.0
 		slider.max_value = 1.0
 		slider.step = 0.05
 		slider.custom_minimum_size = Vector2(280, 28)
-		slider.value = float(Cfg.settings.get(item[0] + "_volume", 0.8))
+		slider.value = float(Cfg.settings.get(str(item[0]) + "_volume", 0.8))
 		row.add_child(slider)
 		var val := Label.new()
 		val.custom_minimum_size = Vector2(60, 0)
@@ -73,7 +72,7 @@ func _ready() -> void:
 				_sfx_val = val
 		slider.value_changed.connect(func(v2: float) -> void:
 			val.text = "%d%%" % int(v2 * 100)
-			Cfg.set_setting(item[0] + "_volume", v2))
+			Cfg.set_setting(str(item[0]) + "_volume", v2))
 
 	_add_check(v, "settings.fullscreen", "fullscreen")
 	_add_check(v, "settings.shake", "screen_shake")
@@ -81,17 +80,16 @@ func _ready() -> void:
 	_add_check(v, "settings.fps", "show_fps")
 
 	var close := Button.new()
-	close.text = Loc.t("menu.close")
+	Loc.bind(close, "menu.close")
 	close.pressed.connect(func() -> void:
 		Audio.sfx("ui_click", -8.0)
 		closed.emit())
 	v.add_child(close)
-	_refresh_labels()
 
 
 func _add_check(parent: VBoxContainer, key: String, setting: String) -> void:
 	var cb := CheckButton.new()
-	cb.text = Loc.t(key)
+	Loc.bind(cb, key)
 	cb.button_pressed = bool(Cfg.settings.get(setting, false))
 	cb.toggled.connect(func(on: bool) -> void:
 		Cfg.set_setting(setting, on)
@@ -100,8 +98,8 @@ func _add_check(parent: VBoxContainer, key: String, setting: String) -> void:
 
 
 func _refresh_labels() -> void:
-	pass
+	Loc.refresh_bindings()
 
 
 func _on_language_changed() -> void:
-	pass
+	Loc.refresh_bindings()

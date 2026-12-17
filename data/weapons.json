@@ -17,7 +17,9 @@
 		"sfx": "pistol",
 		"recoil": 2.2,
 		"noise": 900.0,
-		"tracer_color": "#f4d98a"
+		"tracer_color": "#f4d98a",
+		"kind": "gun",
+		"muzzle_forward": 0
 	},
 	"smg": {
 		"name_key": "weapon.smg",
@@ -37,7 +39,9 @@
 		"sfx": "smg",
 		"recoil": 2.8,
 		"noise": 1100.0,
-		"tracer_color": "#f6e2a0"
+		"tracer_color": "#f6e2a0",
+		"kind": "gun",
+		"muzzle_forward": 2
 	},
 	"shotgun": {
 		"name_key": "weapon.shotgun",
@@ -57,7 +61,9 @@
 		"sfx": "shotgun",
 		"recoil": 7.0,
 		"noise": 1400.0,
-		"tracer_color": "#ffcf80"
+		"tracer_color": "#ffcf80",
+		"kind": "gun",
+		"muzzle_forward": 4
 	},
 	"rifle": {
 		"name_key": "weapon.rifle",
@@ -77,6 +83,78 @@
 		"sfx": "rifle",
 		"recoil": 5.0,
 		"noise": 1600.0,
-		"tracer_color": "#ffe6b0"
+		"tracer_color": "#ffe6b0",
+		"kind": "gun",
+		"muzzle_forward": 6
+	},
+	"fist": {
+		"name_key": "weapon.fist.name",
+		"kind": "melee",
+		"damage": 26.0,
+		"rpm": 130,
+		"auto": true,
+		"spread": 0.0,
+		"range": 48.0,
+		"arc": 100.0,
+		"mag": 0,
+		"reserve": 0,
+		"reserve_max": 0,
+		"reload": 0.0,
+		"pellets": 1,
+		"price": 0,
+		"ammo_price": 0,
+		"ammo_pack": 0,
+		"sfx": "hit",
+		"recoil": 1.2,
+		"noise": 120.0,
+		"tracer_color": "#ffffff",
+		"muzzle_forward": 0
+	},
+	"bat": {
+		"name_key": "weapon.bat.name",
+		"kind": "melee",
+		"damage": 44.0,
+		"rpm": 95,
+		"auto": true,
+		"spread": 0.0,
+		"range": 62.0,
+		"arc": 110.0,
+		"mag": 0,
+		"reserve": 0,
+		"reserve_max": 0,
+		"reload": 0.0,
+		"pellets": 1,
+		"price": 0,
+		"ammo_price": 0,
+		"ammo_pack": 0,
+		"sfx": "hit",
+		"recoil": 2.0,
+		"noise": 260.0,
+		"tracer_color": "#ffffff",
+		"muzzle_forward": 0
+	},
+	"grenade": {
+		"name_key": "weapon.grenade.name",
+		"kind": "throwable",
+		"damage": 140.0,
+		"rpm": 45,
+		"auto": false,
+		"spread": 0.0,
+		"range": 420.0,
+		"mag": 0,
+		"reserve": 4,
+		"reserve_max": 12,
+		"reload": 0.8,
+		"pellets": 1,
+		"price": 420,
+		"ammo_price": 180,
+		"ammo_pack": 2,
+		"sfx": "throw",
+		"recoil": 1.0,
+		"noise": 600.0,
+		"tracer_color": "#ffffff",
+		"fuse": 2.0,
+		"blast_radius": 170.0,
+		"muzzle_forward": 0
 	}
 }
