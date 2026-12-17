@@ -118,48 +118,111 @@
 					"npc.mika|dlg.m01.outro.03"
 				]
 			}
-		]
+		],
+		"return_poi": "poi.garage"
 	},
 	{
 		"id": "main_02",
 		"kind": "main",
 		"order": 1,
-		"giver": "poi.club",
-		"title": "mission.main_02.title",
-		"brief": "mission.main_02.brief",
+		"giver": "poi.garage",
+		"title": "mission.m02.title",
+		"brief": "mission.m02.summary",
 		"reward": {
-			"money": 700,
-			"armor": 40
+			"money": 800,
+			"armor": 25
 		},
-		"start_wanted": 0,
-		"dialog_start": [
-			"npc.chen|mission.main_02.d1",
-			"npc.player|mission.main_02.d2",
-			"npc.chen|mission.main_02.d3"
-		],
-		"dialog_done": [
-			"npc.chen|mission.main_02.dc1"
-		],
+		"repeatable": false,
+		"auto_start": false,
+		"accept_step": "s1",
+		"revision": 2,
+		"return_poi": "poi.garage",
+		"fail": {
+			"conditions": [
+				"player_dead",
+				"vehicle_destroyed:target",
+				"time_expired"
+			]
+		},
 		"steps": [
 			{
-				"type": "goto",
-				"target": "poi.pawn",
-				"radius": 160,
-				"obj": "mission.main_02.o1",
-				"checkpoint": true
+				"id": "s1",
+				"type": "dialogue",
+				"obj": "mission.m02.s1",
+				"tutorial": "dialogue",
+				"dialog": [
+					"npc.mika|dlg.m02.intro.01",
+					"npc.player|dlg.m02.intro.02",
+					"npc.mika|dlg.m02.intro.03",
+					"npc.player|dlg.m02.intro.04",
+					"npc.mika|dlg.m02.intro.05"
+				]
 			},
 			{
-				"type": "kill",
-				"target": "poi.pawn",
-				"count": 3,
-				"spawn": "gang",
-				"obj": "mission.main_02.o2"
-			},
-			{
+				"id": "s2",
 				"type": "goto",
 				"target": "poi.club",
-				"radius": 160,
-				"obj": "mission.main_02.o3"
+				"offset": [
+					0,
+					120
+				],
+				"radius": 96,
+				"time_limit": 360,
+				"obj": "mission.m02.s2",
+				"tutorial": "map"
+			},
+			{
+				"id": "s3",
+				"type": "carjack",
+				"target": "poi.club",
+				"offset": [
+					0,
+					120
+				],
+				"radius": 180,
+				"spawn_vehicle": {
+					"key": "target",
+					"id": "sports",
+					"exact_spawn": true
+				},
+				"owner": {
+					"faction": "civilian",
+					"offset": [
+						-40,
+						0
+					],
+					"witness_radius": 260,
+					"flee_seconds": 8.0,
+					"mission_npc": true,
+					"robbable": false
+				},
+				"wanted_on_enter": 1,
+				"checkpoint": true,
+				"obj": "mission.m02.s3",
+				"tutorial": "carjack"
+			},
+			{
+				"id": "s4",
+				"type": "vehicle_arrive",
+				"target": "poi.warehouse",
+				"radius": 192,
+				"stop_seconds": 1.5,
+				"time_limit": 420,
+				"require_vehicle": "target",
+				"exit_vehicle": true,
+				"checkpoint": true,
+				"obj": "mission.m02.s4",
+				"tutorial": "vehicle_damage"
+			},
+			{
+				"id": "s5",
+				"type": "dialogue",
+				"obj": "mission.m02.s5",
+				"dialog": [
+					"npc.buyer|dlg.m02.outro.01",
+					"npc.player|dlg.m02.outro.02",
+					"npc.buyer|dlg.m02.outro.03"
+				]
 			}
 		]
 	},
