@@ -1,0 +1,226 @@
+[
+	{
+		"id": "main_01",
+		"kind": "main",
+		"order": 0,
+		"giver": "poi.club",
+		"title": "mission.main_01.title",
+		"brief": "mission.main_01.brief",
+		"reward": {"money": 400},
+		"start_wanted": 0,
+		"dialog_start": [
+			"npc.chen|mission.main_01.d1",
+			"npc.player|mission.main_01.d2",
+			"npc.chen|mission.main_01.d3"
+		],
+		"dialog_done": ["npc.chen|mission.main_01.dc1"],
+		"steps": [
+			{"type": "goto", "target": "poi.warehouse", "radius": 170, "obj": "mission.main_01.o1"},
+			{"type": "collect", "target": "poi.warehouse", "count": 2, "radius": 320, "obj": "mission.main_01.o2"},
+			{"type": "deliver", "target": "poi.safehouse_start", "radius": 150, "obj": "mission.main_01.o3"}
+		]
+	},
+	{
+		"id": "main_02",
+		"kind": "main",
+		"order": 1,
+		"giver": "poi.club",
+		"title": "mission.main_02.title",
+		"brief": "mission.main_02.brief",
+		"reward": {"money": 700, "armor": 40},
+		"start_wanted": 0,
+		"dialog_start": [
+			"npc.chen|mission.main_02.d1",
+			"npc.player|mission.main_02.d2",
+			"npc.chen|mission.main_02.d3"
+		],
+		"dialog_done": ["npc.chen|mission.main_02.dc1"],
+		"steps": [
+			{"type": "goto", "target": "poi.pawn", "radius": 160, "obj": "mission.main_02.o1"},
+			{"type": "kill", "target": "poi.pawn", "count": 3, "spawn": "gang", "obj": "mission.main_02.o2"},
+			{"type": "goto", "target": "poi.club", "radius": 160, "obj": "mission.main_02.o3"}
+		]
+	},
+	{
+		"id": "main_03",
+		"kind": "main",
+		"order": 2,
+		"giver": "poi.cafe",
+		"title": "mission.main_03.title",
+		"brief": "mission.main_03.brief",
+		"reward": {"money": 1100, "weapon": "smg", "ammo": {"smg": 90}},
+		"start_wanted": 2,
+		"dialog_start": [
+			"npc.vera|mission.main_03.d1",
+			"npc.player|mission.main_03.d2",
+			"npc.vera|mission.main_03.d3"
+		],
+		"dialog_done": ["npc.vera|mission.main_03.dc1"],
+		"steps": [
+			{"type": "goto", "target": "poi.pier", "radius": 190, "obj": "mission.main_03.o1"},
+			{"type": "kill", "target": "poi.pier", "count": 4, "spawn": "gang", "obj": "mission.main_03.o2"},
+			{"type": "escape", "obj": "mission.main_03.o3"}
+		]
+	},
+	{
+		"id": "main_04",
+		"kind": "main",
+		"order": 3,
+		"giver": "poi.cafe",
+		"title": "mission.main_04.title",
+		"brief": "mission.main_04.brief",
+		"reward": {"money": 1600, "armor": 60, "ammo": {"pistol": 36}},
+		"start_wanted": 3,
+		"dialog_start": [
+			"npc.vera|mission.main_04.d1",
+			"npc.player|mission.main_04.d2",
+			"npc.vera|mission.main_04.d3"
+		],
+		"dialog_done": ["npc.vera|mission.main_04.dc1"],
+		"steps": [
+			{"type": "goto", "target": "poi.police", "radius": 170, "obj": "mission.main_04.o1"},
+			{"type": "collect", "target": "poi.police", "count": 1, "radius": 300, "obj": "mission.main_04.o2"},
+			{"type": "escape", "obj": "mission.main_04.o3"}
+		]
+	},
+	{
+		"id": "main_05",
+		"kind": "main",
+		"order": 4,
+		"giver": "poi.club",
+		"title": "mission.main_05.title",
+		"brief": "mission.main_05.brief",
+		"reward": {"money": 3500, "weapon": "rifle", "ammo": {"rifle": 60}},
+		"start_wanted": 4,
+		"dialog_start": [
+			"npc.chen|mission.main_05.d1",
+			"npc.player|mission.main_05.d2",
+			"npc.chen|mission.main_05.d3"
+		],
+		"dialog_done": ["npc.chen|mission.main_05.dc1"],
+		"steps": [
+			{"type": "goto", "target": "poi.construction", "radius": 210, "obj": "mission.main_05.o1"},
+			{"type": "kill", "target": "poi.construction", "count": 6, "spawn": "gang", "obj": "mission.main_05.o2"},
+			{"type": "escape", "obj": "mission.main_05.o3"}
+		]
+	},
+	{
+		"id": "side_courier",
+		"kind": "side",
+		"giver": "poi.cafe",
+		"title": "mission.side_courier.title",
+		"brief": "mission.side_courier.brief",
+		"reward": {"money": 500},
+		"time_limit": 170,
+		"dialog_start": ["npc.vera|mission.side_courier.d1"],
+		"dialog_done": ["npc.vera|mission.side_courier.dc1"],
+		"steps": [
+			{"type": "goto", "target": "poi.pier", "radius": 170, "obj": "mission.side_courier.o1"},
+			{"type": "goto", "target": "poi.hospital", "radius": 170, "obj": "mission.side_courier.o2"},
+			{"type": "goto", "target": "poi.gas", "radius": 170, "obj": "mission.side_courier.o3"},
+			{"type": "goto", "target": "poi.cafe", "radius": 160, "obj": "mission.side_courier.o4"}
+		]
+	},
+	{
+		"id": "side_bounty",
+		"kind": "side",
+		"giver": "poi.club",
+		"title": "mission.side_bounty.title",
+		"brief": "mission.side_bounty.brief",
+		"reward": {"money": 800, "ammo": {"pistol": 24}},
+		"dialog_start": ["npc.chen|mission.side_bounty.d1"],
+		"dialog_done": ["npc.chen|mission.side_bounty.dc1"],
+		"steps": [
+			{"type": "goto", "target": "poi.warehouse", "radius": 200, "obj": "mission.side_bounty.o1"},
+			{"type": "kill", "target": "poi.warehouse", "count": 3, "spawn": "gang", "obj": "mission.side_bounty.o2"},
+			{"type": "goto", "target": "poi.club", "radius": 160, "obj": "mission.side_bounty.o3"}
+		]
+	},
+	{
+		"id": "side_delivery",
+		"kind": "side",
+		"giver": "poi.garage",
+		"title": "mission.side_delivery.title",
+		"brief": "mission.side_delivery.brief",
+		"reward": {"money": 700},
+		"dialog_start": ["npc.mika|mission.side_delivery.d1"],
+		"dialog_done": ["npc.mika|mission.side_delivery.dc1"],
+		"steps": [
+			{"type": "steal", "target": "poi.garage", "vehicle": "sports", "radius": 220, "obj": "mission.side_delivery.o1"},
+			{"type": "deliver", "target": "poi.warehouse", "radius": 190, "need_vehicle": true, "obj": "mission.side_delivery.o2"}
+		]
+	},
+	{
+		"id": "side_vigilante",
+		"kind": "side",
+		"giver": "poi.police",
+		"title": "mission.side_vigilante.title",
+		"brief": "mission.side_vigilante.brief",
+		"reward": {"money": 550, "armor": 30},
+		"dialog_start": ["npc.captain|mission.side_vigilante.d1"],
+		"dialog_done": ["npc.captain|mission.side_vigilante.dc1"],
+		"steps": [
+			{"type": "goto", "target": "poi.conv", "radius": 170, "obj": "mission.side_vigilante.o1"},
+			{"type": "kill", "target": "poi.conv", "count": 2, "spawn": "robber", "obj": "mission.side_vigilante.o2"},
+			{"type": "goto", "target": "poi.police", "radius": 160, "obj": "mission.side_vigilante.o3"}
+		]
+	},
+	{
+		"id": "side_race",
+		"kind": "side",
+		"giver": "poi.garage",
+		"title": "mission.side_race.title",
+		"brief": "mission.side_race.brief",
+		"reward": {"money": 900},
+		"time_limit": 160,
+		"dialog_start": ["npc.mika|mission.side_race.d1"],
+		"dialog_done": ["npc.mika|mission.side_race.dc1"],
+		"steps": [
+			{"type": "goto", "target": "poi.gas", "radius": 160, "obj": "mission.side_race.o1"},
+			{"type": "goto", "target": "poi.pier", "radius": 160, "obj": "mission.side_race.o2"},
+			{"type": "goto", "target": "poi.hospital", "radius": 160, "obj": "mission.side_race.o3"},
+			{"type": "goto", "target": "poi.garage", "radius": 160, "obj": "mission.side_race.o4"}
+		]
+	},
+	{
+		"id": "amb_robbery",
+		"kind": "ambient",
+		"giver": "",
+		"title": "mission.amb_robbery.title",
+		"brief": "mission.amb_robbery.brief",
+		"reward": {"money": 300},
+		"dialog_start": [],
+		"dialog_done": [],
+		"steps": [
+			{"type": "goto", "target": "poi.conv", "radius": 180, "obj": "mission.amb_robbery.o1"},
+			{"type": "kill", "target": "poi.conv", "count": 2, "spawn": "robber", "obj": "mission.amb_robbery.o2"}
+		]
+	},
+	{
+		"id": "amb_gangfight",
+		"kind": "ambient",
+		"giver": "",
+		"title": "mission.amb_gangfight.title",
+		"brief": "mission.amb_gangfight.brief",
+		"reward": {"money": 350},
+		"dialog_start": [],
+		"dialog_done": [],
+		"steps": [
+			{"type": "goto", "target": "poi.warehouse", "radius": 220, "obj": "mission.amb_gangfight.o1"},
+			{"type": "kill", "target": "poi.warehouse", "count": 3, "spawn": "gang", "obj": "mission.amb_gangfight.o2"}
+		]
+	},
+	{
+		"id": "amb_drop",
+		"kind": "ambient",
+		"giver": "",
+		"title": "mission.amb_drop.title",
+		"brief": "mission.amb_drop.brief",
+		"reward": {"money": 260},
+		"dialog_start": [],
+		"dialog_done": [],
+		"steps": [
+			{"type": "collect", "target": "poi.construction", "count": 3, "radius": 300, "obj": "mission.amb_drop.o1"}
+		]
+	}
+]

@@ -1,0 +1,72 @@
+extends Node2D
+## 入口：主菜单 ↔ 游戏世界切换。
+
+var menu: MainMenu
+var game: Node2D
+
+
+func _ready() -> void:
+	randomize()
+	show_menu()
+
+
+func show_menu() -> void:
+	get_tree().paused = false
+	if is_instance_valid(game):
+		game.queue_free()
+		game = null
+	menu = MainMenu.new()
+	menu.name = "MainMenu"
+	add_child(menu)
+	menu.start_new.connect(_start_new)
+	menu.continue_game.connect(_continue_game)
+	menu.quit_game.connect(func() -> void: get_tree().quit())
+	Audio.stop_ambient()
+	Audio.music("menu", 1.0)
+
+
+func _start_new() -> void:
+	Game.new_game_start()
+	Game.time_of_day = 19.5
+	Game.weather = "clear"
+	Game.player_pos = Game.DEFAULT_START_POS
+	Game.safehouse = "poi.safehouse_start"
+	_launch_game()
+
+
+func _continue_game() -> void:
+	var slot := Game.latest_save_slot()
+	if slot < 0:
+		return
+	if not Game.load_game(slot):
+		return
+	_launch_game()
+
+
+func _launch_game() -> void:
+	if is_instance_valid(menu):
+		menu.queue_free()
+		menu = null
+	Audio.stop_music(0.4)
+	get_tree().paused = false
+	var scene: PackedScene = load("res://scenes/game.tscn")
+	game = scene.instantiate()
+	add_child(game)
+	game.exit_to_menu.connect(_back_to_menu)
+	game.reload_requested.connect(_reload_game)
+
+
+func _back_to_menu() -> void:
+	get_tree().paused = false
+	if is_instance_valid(game):
+		game.queue_free()
+		game = null
+	show_menu()
+
+
+func _reload_game() -> void:
+	get_tree().paused = false
+	if is_instance_valid(game):
+		game.queue_free()
+		game = null
+	_launch_game()
