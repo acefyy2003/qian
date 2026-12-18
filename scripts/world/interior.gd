@@ -48,10 +48,12 @@ func setup(st: Dictionary) -> void:
 func _load_index() -> void:
 	_index.clear()
 	if not FileAccess.file_exists(INDEX_TXT):
-		push_warning("室内 tileset 索引缺失: " + INDEX_TXT)
+		push_warning("室内 tileset 索引缺失: " + INDEX_TXT + "（使用内置回退）")
+		_index = _fallback_tiles()
 		return
 	var f := FileAccess.open(INDEX_TXT, FileAccess.READ)
 	if f == null:
+		_index = _fallback_tiles()
 		return
 	var re := RegEx.new()
 	re.compile("\\((\\d+),(\\d+)\\)\\s+(\\S+)")
@@ -61,6 +63,34 @@ func _load_index() -> void:
 		if m:
 			_index[m.get_string(3)] = Vector2i(int(m.get_string(1)), int(m.get_string(2)))
 	f.close()
+	if _index.is_empty():
+		push_warning("室内 tileset 索引为空: " + INDEX_TXT + "（使用内置回退）")
+		_index = _fallback_tiles()
+
+
+## 兜底：导出包若漏带索引 txt，仍能绘制安全屋所需 19 格，避免空黑无碰撞（复验 P1）。
+func _fallback_tiles() -> Dictionary:
+	return {
+		"floor_wood_b": Vector2i(3, 0),
+		"floor_carpet_a": Vector2i(7, 0),
+		"wall_wainscot_n": Vector2i(12, 1),
+		"wall_wainscot_e": Vector2i(13, 1),
+		"wall_wainscot_s": Vector2i(14, 1),
+		"wall_wainscot_w": Vector2i(15, 1),
+		"wall_nw": Vector2i(4, 1),
+		"wall_ne": Vector2i(5, 1),
+		"wall_se": Vector2i(6, 1),
+		"wall_sw": Vector2i(7, 1),
+		"door_double": Vector2i(1, 2),
+		"decal_mat": Vector2i(6, 6),
+		"prop_bed": Vector2i(4, 4),
+		"prop_table": Vector2i(0, 4),
+		"prop_chair": Vector2i(2, 4),
+		"prop_sofa": Vector2i(3, 4),
+		"prop_fridge_a": Vector2i(12, 3),
+		"prop_lockers": Vector2i(10, 4),
+		"prop_shelf_small": Vector2i(13, 4),
+	}
 
 
 func _build_tileset() -> void:

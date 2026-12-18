@@ -44,6 +44,26 @@ func _check(cond: bool, label: String) -> void:
 		_fails.append(label)
 
 
+## 屏幕中央区域是否非全黑（室内实包回归：防索引缺失导致空黑）。
+func _not_black(min_ratio: float) -> bool:
+	var img := get_viewport().get_texture().get_image()
+	if img == null:
+		return false
+	var w := img.get_width()
+	var h := img.get_height()
+	var lit := 0
+	var total := 0
+	for yy in 12:
+		for xx in 16:
+			var px := int(w * 0.2) + int(w * 0.6 * (float(xx) + 0.5) / 16.0)
+			var py := int(h * 0.2) + int(h * 0.6 * (float(yy) + 0.5) / 12.0)
+			var c := img.get_pixel(px, py)
+			total += 1
+			if (c.r + c.g + c.b) / 3.0 > 0.12:
+				lit += 1
+	return float(lit) / float(total) >= min_ratio
+
+
 func _has_cjk(s: String) -> bool:
 	for i in s.length():
 		var c := s.unicode_at(i)
@@ -63,6 +83,12 @@ func _buttons_text(root: Node) -> String:
 
 
 func run() -> void:
+	# 门禁自检（复验 P2）：故意制造失败，验证失败时进程退出码非零。
+	if OS.get_environment("SMOKE_FORCE_FAIL") == "1":
+		_check(false, "smoke_force_fail_gate")
+		await _wait(0.2)
+		get_tree().quit(1)
+		return
 	if OS.get_environment("SMOKE_PROBE") == "1":
 		print("[PROBE] before=", DisplayServer.window_get_size(), " mode=", DisplayServer.window_get_mode())
 		DisplayServer.window_set_size(Vector2i(1920, 1080))
@@ -1576,6 +1602,9 @@ func run() -> void:
 
 	await _run_isolation_checks(game, s)
 	await _run_vehicle_checks(game, s)
+	game = main.game
+	s = game.player
+	await _wait(0.3)
 	await _run_indoor_checks(game, s)
 	await _run_m04_whitebox_checks(game, s)
 	await _run_m03_cleanup_checks(game, s)
@@ -1770,9 +1799,48 @@ func _run_vehicle_checks(game, s: Player) -> void:
 	if is_instance_valid(wall_car):
 		wall_car.queue_free()
 	await _wait(0.15)
+	# 4 车存读档（槽 2）：车型/位置/朝向/血量逐车验证（复验 P3）。
+	var vids := ["van", "suv", "gang", "tow"]
+	for k in vids.size():
+		var vid: String = vids[k]
+		var road: Vector2 = game.city.nearest_road_point(s.global_position) + Vector2(60 + k * 40, 90 + k * 40)
+		var car3: Vehicle = game.spawner.spawn_vehicle(vid, road, 0.6 + float(k) * 0.2)
+		s.global_position = car3.global_position + Vector2(0, 52)
+		car3.request_enter(s)
+		await _wait(0.5)
+		var want_pos := car3.global_position
+		var want_rot := car3.rotation
+		var want_hp := car3.health
+		var saved: bool = Game.save_game(2)
+		Game.load_game(2)
+		game = await _reload_game_wait(game)
+		s = game.player
+		var got: Vehicle = s.vehicle
+		var rot_ok: bool = got != null and absf(angle_difference(got.rotation, want_rot)) < 0.35
+		var car_ok: bool = saved and got != null and got.type_id == vid \
+			and got.global_position.distance_to(want_pos) < 160.0 and rot_ok \
+			and absf(got.health - want_hp) < 1.0
+		vok = vok and car_ok
+		print("[VEH-SAVE] id=%s ok=%s type=%s pos_d=%.1f" % [
+			vid, str(car_ok), str(got.type_id) if got else "-",
+			got.global_position.distance_to(want_pos) if got else -1.0])
+		if got != null:
+			got.request_exit()
+			await _wait(0.5)
 	print("[VEHICLES] ok=%s gang_traffic=%s tow_traffic=%s fallback=%s" % [
 		str(vok), str(gang_traffic), str(tow_traffic), str(fb != null)])
 	_check(vok, "vehicle_assets_4")
+
+
+## 读档重载并等到新世界可用（供 4 车/后续用例刷新实例）。
+func _reload_game_wait(old_game) -> Node:
+	main._reload_game()
+	for i in 150:
+		await _wait(0.1)
+		if main.game != null and main.game != old_game and not Game.loading:
+			break
+	await _wait(0.8)
+	return main.game
 
 
 # ------------------------------------------------------------------ 68 安全屋室内样板
@@ -1790,9 +1858,14 @@ func _run_indoor_checks(game, s: Player) -> void:
 	Input.action_press("interact")
 	await _wait(0.12)
 	Input.action_release("interact")
-	await _wait(0.8)
+	await _wait(1.3)
 	var entered: bool = str(Game.indoor.get("id", "")) == "safehouse_start"
 	await _shot("indoor_enter")
+	# 实包回归（复验 P1）：索引必须在 pck 内、房间必须真的画出瓦片、截图不能全黑。
+	var idx_ok := FileAccess.file_exists("res://assets/art/kit/tiles/interior_tileset.index.txt")
+	var cells_ok: bool = game.interior._floor.get_used_cells().size() >= 96 \
+		and game.interior._props.get_used_cells().size() >= 20
+	var shot_ok := _not_black(0.5)
 	var camera_ok: bool = game.player.camera.limit_left > 10000 and not game.spawner.is_processing()
 	var map_ok: bool = game.hud.indoor_rect.size.x > 0.0
 	var r: Rect2 = game.interior.room_rect
@@ -1839,11 +1912,13 @@ func _run_indoor_checks(game, s: Player) -> void:
 	var state_ok: bool = absf(Game.time_of_day - t_before) < 1.0 \
 		and int(Game.mission_state.get("main_index", 0)) == mi_before
 	await _shot("indoor_exit")
-	print("[INDOOR] in=%s cam=%s map=%s wall=%s bed=%s saved=%s load=%s out=%s state=%s" % [
+	print("[INDOOR] in=%s cam=%s map=%s wall=%s bed=%s saved=%s load=%s out=%s state=%s idx=%s cells=%s shot=%s" % [
 		str(entered), str(camera_ok), str(map_ok), str(wall_ok), str(bed_ok),
-		str(ind_saved), str(load_indoor), str(out_ok), str(state_ok)])
+		str(ind_saved), str(load_indoor), str(out_ok), str(state_ok), str(idx_ok),
+		str(cells_ok), str(shot_ok)])
 	_check(entered and camera_ok and map_ok and wall_ok and bed_ok and ind_saved \
-		and load_indoor and bed_restore and out_ok and state_ok, "indoor_safehouse_sample")
+		and load_indoor and bed_restore and out_ok and state_ok and idx_ok and cells_ok \
+		and shot_ok, "indoor_safehouse_sample")
 
 
 # ------------------------------------------------------------------ 69 M04 白盒
@@ -1899,6 +1974,7 @@ func _run_m04_whitebox_checks(game, s: Player) -> void:
 	var cp_step := int(Game.mission_state.get("checkpoint", {}).get("step", -1))
 	var cp_ok := cp_step >= 2
 	var money0 := Game.money
+	var ammo0 := int((Game.weapons.get("pistol", {}) as Dictionary).get("reserve", 0))
 	s.global_position = game.city.poi_pos("poi.warehouse") + Vector2(0, 30)
 	await _wait(0.3)
 	Input.action_press("interact")
@@ -1920,17 +1996,22 @@ func _run_m04_whitebox_checks(game, s: Player) -> void:
 		game.hud.close_result()
 	var money_ok := Game.money == money0 + 1600
 	var armor_ok := absf(Game.armor - 60.0) < 0.5
+	var cap := int(Data.weapon("pistol").get("reserve_max", 300))
+	var ammo_ok := int((Game.weapons.get("pistol", {}) as Dictionary).get("reserve", 0)) \
+		== mini(cap, ammo0 + 36)
 	var comp: Array = Game.mission_state.get("completed", [])
 	var done_ok := comp.has("main_04_wb") and int(Game.mission_state.get("main_index", 0)) == 3
 	var m05_locked := true
 	for m in game.missions.available_for("poi.cafe"):
 		if int((m as Dictionary).get("order", -1)) == 4:
 			m05_locked = false
-	print("[M04-WB] debug=%s hidden=%s steps=%d waves=%d spawn=%d peak=%d cp=%s stars=%s money=%s armor=%s done=%s m05=%s" % [
+	print("[M04-WB] debug=%s hidden=%s steps=%d waves=%d spawn=%d peak=%d cp=%s stars=%s money=%s armor=%s ammo=%d->%d done=%s m05=%s" % [
 		str(avail_debug), str(hidden_normal), game.missions.step_index, waves, spawn, peak,
-		str(cp_ok), str(stars_ok), str(money_ok), str(armor_ok), str(done_ok), str(m05_locked)])
+		str(cp_ok), str(stars_ok), str(money_ok), str(armor_ok), ammo0,
+		int((Game.weapons.get("pistol", {}) as Dictionary).get("reserve", 0)),
+		str(done_ok), str(m05_locked)])
 	_check(avail_debug and hidden_normal and waves == 2 and spawn == 8 and peak <= 6 and cp_ok \
-		and stars_ok and money_ok and armor_ok and done_ok and m05_locked, "m04_whitebox")
+		and stars_ok and money_ok and armor_ok and ammo_ok and done_ok and m05_locked, "m04_whitebox")
 
 
 # ------------------------------------------------------------------ 70 延迟清理压力
@@ -2057,4 +2138,5 @@ func _finish() -> void:
 	await _wait(0.4)
 	Input.flush_buffered_events()
 	await get_tree().process_frame
-	get_tree().quit()
+	# 失败必须非零退出，否则 CI/门禁会把失败当通过（复验 P2）。
+	get_tree().quit(0 if _fails.is_empty() else 1)

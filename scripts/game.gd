@@ -203,16 +203,23 @@ func _set_indoor_mode(on: bool) -> void:
 		missions.set_process(not on)
 	if player and player.camera:
 		if on and interior:
-			var r: Rect2 = interior.room_rect
+			var r := interior.room_rect
 			player.camera.limit_left = int(r.position.x) - 96
 			player.camera.limit_top = int(r.position.y) - 96
 			player.camera.limit_right = int(r.end.x) + 96
 			player.camera.limit_bottom = int(r.end.y) + 96
+			# 房间小于视口，按分辨率放大相机，避免室内只占屏幕中心一小块。
+			var vp := get_viewport().get_visible_rect().size
+			var z := maxf(1.0, minf(vp.x / (r.size.x * 1.7), vp.y / (r.size.y * 1.7)))
+			player.camera_zoom_override = z
+			player.camera.zoom = Vector2(z, z)
 		else:
+			player.camera_zoom_override = 0.0
 			player.camera.limit_left = 0
 			player.camera.limit_top = 0
 			player.camera.limit_right = 240 * 32
 			player.camera.limit_bottom = 240 * 32
+			player.camera.zoom = Vector2.ONE
 	if hud:
 		if on and interior:
 			hud.indoor_rect = interior.room_rect

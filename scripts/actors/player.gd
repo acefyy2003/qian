@@ -18,6 +18,8 @@ const ENTER_RANGE := 110.0
 const PLAYER_FRAMES := "res://assets/art/kit/characters/chr_player.png"
 
 var camera: Camera2D
+## 室内相机缩放覆盖（0 = 不覆盖，按步行/驾驶常规缩放）。
+var camera_zoom_override := 0.0
 var sprite: AnimatedSprite2D
 var _rim: Sprite2D
 var _night_cfg: Dictionary = {}
@@ -122,6 +124,8 @@ func _process(delta: float) -> void:
 		else:
 			camera.offset = Vector2.ZERO
 		var target_zoom := 0.9 if vehicle != null else 1.0
+		if camera_zoom_override > 0.0:
+			target_zoom = camera_zoom_override
 		camera.zoom = camera.zoom.lerp(Vector2(target_zoom, target_zoom), delta * 3.0)
 
 
