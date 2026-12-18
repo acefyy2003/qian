@@ -1,0 +1,6 @@
+== Linux pck: 576 paths; .txt count = 0
+   interior_tileset paths: ['res://.godot/imported/interior_tileset.png-e452723e7c48e9c17b3d8196ef3760e5.ctex"', 'res://assets/art/kit/tiles/interior_tileset.png']
+== Windows pck: 585 paths; .txt count = 0
+   interior_tileset paths: ['res://.godot/imported/interior_tileset.png-e452723e7c48e9c17b3d8196ef3760e5.ctex"', 'res://assets/art/kit/tiles/interior_tileset.png']
+== Linux raw-byte counts: missions.json=1 vehicles.json=1 .index.txt=0 interior_tileset.index.txt=0
+== Windows raw-byte counts: missions.json=1 vehicles.json=1 .index.txt=0 interior_tileset.index.txt=0
