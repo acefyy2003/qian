@@ -1,0 +1,8 @@
+Files /tmp/bt115old/src/source/CHANGELOG.md and /tmp/bt115r2/source/source/CHANGELOG.md differ
+Files /tmp/bt115old/src/source/docs/qa/v0.1.5/platform-verification.md and /tmp/bt115r2/source/source/docs/qa/v0.1.5/platform-verification.md differ
+Files /tmp/bt115old/src/source/export_presets.cfg and /tmp/bt115r2/source/source/export_presets.cfg differ
+Files /tmp/bt115old/src/source/README.md and /tmp/bt115r2/source/source/README.md differ
+Files /tmp/bt115old/src/source/scripts/actors/player.gd and /tmp/bt115r2/source/source/scripts/actors/player.gd differ
+Files /tmp/bt115old/src/source/scripts/game.gd and /tmp/bt115r2/source/source/scripts/game.gd differ
+Files /tmp/bt115old/src/source/scripts/test/smoke_runner.gd and /tmp/bt115r2/source/source/scripts/test/smoke_runner.gd differ
+Files /tmp/bt115old/src/source/scripts/world/interior.gd and /tmp/bt115r2/source/source/scripts/world/interior.gd differ
