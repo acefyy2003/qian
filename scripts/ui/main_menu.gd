@@ -97,6 +97,7 @@ func _ready() -> void:
 	_lang_btn.offset_top = 30
 	_lang_btn.offset_bottom = 76
 	_lang_btn.text = "中文 / EN"
+	_lang_btn.set_meta("qa_id", "menu.lang")
 	_lang_btn.pressed.connect(func() -> void:
 		Loc.toggle_language()
 		_refresh_save_info())
@@ -153,6 +154,7 @@ func _ready() -> void:
 func _menu_button(key: String, cb: Callable) -> Button:
 	var b := Button.new()
 	Loc.bind(b, key)
+	b.set_meta("qa_id", key)
 	b.custom_minimum_size = Vector2(420, 54)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 26)
@@ -236,6 +238,21 @@ func open_settings() -> void:
 	settings.visible = true
 	credits.visible = false
 	slots.visible = false
+
+
+## Esc：槽位先取消二次确认/返回；再关设置/制作说明；主菜单本身不退出。
+func handle_esc() -> void:
+	if slots.visible:
+		if slots.handle_esc():
+			return
+		slots.visible = false
+		_slots_dim.visible = false
+		return
+	if settings.visible:
+		settings.visible = false
+		return
+	if credits.visible:
+		credits.visible = false
 
 
 func _process(delta: float) -> void:

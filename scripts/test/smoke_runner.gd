@@ -1,12 +1,12 @@
 extends Node
-## v0.1.2 自动冒烟：47 项断言 + 截图基线（build/shots-v0.1.2）。
+## v0.1.4 自动冒烟：64 项断言 + 截图基线（build/shots-v0.1.4）。
 
 var main: Node
 var _fails: Array = []
 var _shot_n := 0
 var _requested := Vector2i.ZERO
 
-const SHOT_DIR := "res://build/shots-v0.1.3"
+const SHOT_DIR := "res://build/shots-v0.1.4"
 
 
 func _ready() -> void:
@@ -73,7 +73,7 @@ func run() -> void:
 			" usable=", DisplayServer.screen_get_usable_rect())
 		get_tree().quit()
 		return
-	print("[SMOKE] begin v0.1.3")
+	print("[SMOKE] begin v0.1.4")
 	var forced := OS.get_environment("SMOKE_SIZE")
 	if forced != "":
 		var wh := forced.split("x")
@@ -118,7 +118,7 @@ func run() -> void:
 		gn.daynight.hour = 23.5
 		gn.daynight._apply()
 		await _wait(0.8)
-		await _shot("night_2330", "res://build/night-v0.1.3")
+		await _shot("night_2330", "res://build/night-v0.1.4")
 		get_tree().quit()
 		return
 	if OS.get_environment("SMOKE_SHOTS") == "1":
@@ -1101,7 +1101,7 @@ func run() -> void:
 
 	# ---- 40 码头 tile 抽查
 	if game.hud.result_panel.visible:
-		game.hud.result_panel.visible = false
+		game.hud.close_result()
 	if s.vehicle != null:
 		s.vehicle.request_exit()
 	s.global_position = game.city.poi_pos("poi.warehouse") + Vector2(0, 200)
@@ -1119,6 +1119,444 @@ func run() -> void:
 	game.pause_menu.panel.visible = true
 	game._resume()
 	await _wait(0.2)
+
+	# ================================================================ v0.1.4 新增项 56~64
+	await _reset_modals(game)
+
+	# ---- 56 模态栈 8 组合 + 2 补充
+	var ok56 := true
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and Game.top_modal() == "pause" and game.pause_menu.visible \
+		and get_tree().paused and Game.modal_depth() == 1
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and Game.top_modal() == "" and Game.modal_depth() == 0 \
+		and not get_tree().paused and not game.pause_menu.visible
+	# 暂停 + M：不打开地图
+	await _esc_key()
+	await _wait(0.2)
+	await _key_action("map")
+	await _wait(0.2)
+	ok56 = ok56 and not game.hud.map_open and Game.top_modal() == "pause" and Game.modal_depth() == 1
+	await _shot("modal_pause_map_blocked")
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and Game.modal_depth() == 0 and not get_tree().paused
+	# 地图 + Esc
+	await _key_action("map")
+	await _wait(0.25)
+	ok56 = ok56 and game.hud.map_open and Game.top_modal() == "map" and get_tree().paused
+	await _shot("modal_map_esc")
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and not game.hud.map_open and Game.modal_depth() == 0 and not get_tree().paused
+	# 地图 + M
+	await _key_action("map")
+	await _wait(0.2)
+	await _key_action("map")
+	await _wait(0.2)
+	ok56 = ok56 and not game.hud.map_open and Game.modal_depth() == 0
+	# 商店 + Esc
+	game.hud.open_shop("poi.gunshop")
+	await _wait(0.25)
+	ok56 = ok56 and game.hud.shop_panel.visible and Game.top_modal() == "shop" and get_tree().paused
+	await _shot("modal_shop_esc")
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and not game.hud.shop_panel.visible and Game.modal_depth() == 0 \
+		and not get_tree().paused
+	# 对话 + Esc：不接取、不执行回调
+	var dialog_cb := {"n": 0}
+	game.hud.show_dialog(["npc.mika|dlg.m03.intro.01"],
+		func() -> void: dialog_cb["n"] = int(dialog_cb["n"]) + 1)
+	await _wait(0.2)
+	ok56 = ok56 and game.hud.dialog_panel.visible and Game.top_modal() == "dialog"
+	await _shot("modal_dialog_esc")
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and not game.hud.dialog_panel.visible and Game.modal_depth() == 0 \
+		and int(dialog_cb["n"]) == 0
+	# 任务列表 + Esc
+	game.hud.show_mission_list("poi.garage", game.missions.available_for("poi.garage"))
+	await _wait(0.2)
+	ok56 = ok56 and game.hud.list_panel.visible and Game.top_modal() == "mission_list"
+	await _shot("modal_list_esc")
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and not game.hud.list_panel.visible and Game.modal_depth() == 0
+	# 帮助 + Esc
+	await _key_action("help")
+	await _wait(0.25)
+	ok56 = ok56 and game.hud._show_help and Game.top_modal() == "help"
+	await _shot("modal_help_esc")
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and not game.hud._show_help and Game.modal_depth() == 0
+	# 结果 + Esc：不暂停世界
+	game.hud.show_mission_failed("mission.m03.title", "timeout", true, "poi.garage")
+	await _wait(0.25)
+	ok56 = ok56 and Game.top_modal() == "result" and not get_tree().paused \
+		and game.hud.result_panel.visible
+	await _shot("modal_result_esc")
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and not game.hud.result_panel.visible and Game.modal_depth() == 0 \
+		and not get_tree().paused
+	# 强制 pause + map：LIFO
+	Game.push_ui("pause")
+	game.pause_menu.visible = true
+	Game.push_ui("map")
+	game.hud.map_open = true
+	await _wait(0.2)
+	ok56 = ok56 and Game.modal_depth() == 2 and get_tree().paused and Game.top_modal() == "map"
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and Game.top_modal() == "pause" and get_tree().paused \
+		and Game.modal_depth() == 1 and not game.hud.map_open
+	await _shot("modal_lifo_after_first_esc")
+	await _esc_key()
+	await _wait(0.25)
+	ok56 = ok56 and Game.modal_depth() == 0 and not get_tree().paused \
+		and not game.pause_menu.visible and Game.ui_open == Game.ui_stack.size()
+	_check(ok56, "modal_stack_esc")
+
+	# ---- 57 LIFO 与暂停范围
+	await _reset_modals(game)
+	Game.push_ui("pause")
+	game.pause_menu.visible = true
+	Game.push_ui("map")
+	game.hud.map_open = true
+	var d0 := Game.modal_depth()
+	await _esc_key()
+	await _wait(0.2)
+	var lifo_a := Game.top_modal() == "pause" and get_tree().paused and Game.modal_depth() == d0 - 1
+	await _esc_key()
+	await _wait(0.2)
+	var lifo_b := Game.modal_depth() == 0 and not get_tree().paused \
+		and Game.ui_open == Game.ui_stack.size()
+	game.pause_menu.visible = false
+	_check(d0 == 2 and lifo_a and lifo_b, "modal_lifo_pause_scope")
+
+	# ---- 58 双 Esc 幂等
+	await _reset_modals(game)
+	Game.push_ui("help")
+	game.hud._show_help = true
+	Game.push_ui("result")
+	game.hud.result_panel.visible = true
+	game.hud._result_persistent = true
+	var e1 := InputEventAction.new()
+	e1.action = "pause"
+	e1.pressed = true
+	var e2 := InputEventAction.new()
+	e2.action = "pause"
+	e2.pressed = true
+	get_viewport().push_input(e1)
+	get_viewport().push_input(e2)
+	await get_tree().process_frame
+	var idem_ok: bool = Game.modal_depth() == 0 and not game.hud.result_panel.visible \
+		and not game.hud._show_help and not get_tree().paused
+	# 重复关闭同一面板不影响其他层
+	Game.push_ui("help")
+	game.hud._show_help = true
+	Game.push_ui("result")
+	game.hud.result_panel.visible = true
+	game.hud._result_persistent = true
+	game.hud.close_shop()
+	game.hud.close_shop()
+	var idem_keep := Game.modal_depth() == 2
+	game.hud.close_result()
+	var idem_d1 := Game.modal_depth()
+	game.hud.close_result()
+	var idem_d2 := Game.modal_depth()
+	game.hud.close_help()
+	idem_ok = idem_ok and idem_keep and idem_d1 == 1 and idem_d2 == 1 \
+		and Game.modal_depth() == 0 and Game.ui_open == Game.ui_stack.size()
+	_check(idem_ok, "modal_idempotent_double_esc")
+
+	# ---- 59 M03 完整 60 s × 3 波（不跳过）
+	await _reset_modals(game)
+	if game.missions.has_active():
+		game.missions.abandon()
+		await _wait(0.3)
+	Game.mission_state["completed"] = ["main_01", "main_02"]
+	Game.mission_state["main_index"] = 2
+	Game.money = 10000
+	Game.armor = 0.0
+	Game.set_wanted(0)
+	Game.protection_t = 0.0
+	Game.health = 100.0
+	game.missions.begin(Data.mission_by_id("main_03"), 0)
+	await _wait(0.5)
+	var guard_live := 0
+	while game.missions.has_active() and game.missions.step_index < 3 and guard_live < 40:
+		guard_live += 1
+		var steps_l: Array = game.missions.active_mission.get("steps", [])
+		if game.missions.step_index >= steps_l.size():
+			break
+		var stl: Dictionary = steps_l[game.missions.step_index]
+		match str(stl.get("type", "")):
+			"dialogue":
+				for i in 10:
+					if game.hud.dialog_panel.visible:
+						game.hud.advance_dialog()
+						await _wait(0.16)
+					else:
+						break
+			"goto":
+				s.global_position = game.missions.current_target_pos() + Vector2(0, 20)
+			"carjack":
+				var cl: Vehicle = game.missions._vehicle_map.get("target", null)
+				if is_instance_valid(cl):
+					s.global_position = cl.global_position + Vector2(0, 40)
+					cl.request_enter(s)
+		await _wait(0.35)
+	var dl: Vehicle = game.missions._vehicle_map.get("target", null)
+	if is_instance_valid(dl):
+		if s.vehicle != dl:
+			s.global_position = dl.global_position + Vector2(0, 40)
+			dl.request_enter(s)
+			await _wait(0.4)
+		dl.global_position = game.city.poi_pos("poi.warehouse") + Vector2(0, 40)
+		dl.speed = 0.0
+	await _wait(0.2)
+	for i in 30:
+		if game.missions._defend_started:
+			break
+		await _wait(0.1)
+	var peak_alive := 0
+	var nan_bad := false
+	var wave_shots := [false, false, false]
+	var live_guard := 0
+	while game.missions.has_active() and game.missions.step_index == 3 and live_guard < 360:
+		live_guard += 1
+		Game.protection_t = 120.0
+		Game.health = 100.0
+		if is_instance_valid(dl):
+			dl.health = dl.max_health
+		var alive := 0
+		for e in game.missions._enemies:
+			if is_instance_valid(e) and not (e as Pedestrian).dead:
+				alive += 1
+				var ep: Vector2 = (e as Pedestrian).global_position
+				if is_nan(ep.x) or is_nan(ep.y):
+					nan_bad = true
+		peak_alive = maxi(peak_alive, alive)
+		var dt: float = float(game.missions._defend_t)
+		if dt >= 1.5 and not wave_shots[0]:
+			wave_shots[0] = true
+			await _shot("m03_wave1")
+		if dt >= 21.0 and not wave_shots[1]:
+			wave_shots[1] = true
+			await _shot("m03_wave2")
+		if dt >= 41.0 and not wave_shots[2]:
+			wave_shots[2] = true
+			await _shot("m03_wave3")
+		await _wait(0.2)
+	var wlog: Array = game.missions.defend_wave_log
+	var live_waves := wlog.size() == 3 \
+		and absf(float((wlog[0] as Dictionary).get("t", -1.0)) - 0.0) <= 1.0 \
+		and absf(float((wlog[1] as Dictionary).get("t", -1.0)) - 20.0) <= 1.5 \
+		and absf(float((wlog[2] as Dictionary).get("t", -1.0)) - 40.0) <= 1.5
+	var live_spawn: bool = game.missions.defend_spawn_count == 9
+	var live_cp := int(Game.mission_state.get("checkpoint", {}).get("step", -1)) == 3
+	print("[M03-LIVE] scripted, difficulty not evaluated; waves=%d spawn=%d peak=%d retreat=%d cp=%s state=%s step=%d" % [
+		wlog.size(), game.missions.defend_spawn_count, peak_alive, game.missions.defend_retreat_count,
+		str(live_cp), game.missions.state, game.missions.step_index])
+	# 喷漆 → 交付 → 奖励
+	var live_spray := false
+	if game.missions.step_index == 4:
+		game.spawner.set_physics_process(false)
+		for round2 in 2:
+			for cop in get_tree().get_nodes_in_group("faction_cop"):
+				if is_instance_valid(cop):
+					cop.queue_free()
+			await _wait(0.25)
+		for pc in game.spawner.police_cars.duplicate():
+			if is_instance_valid(pc):
+				pc.queue_free()
+		game.spawner.police_cars.clear()
+		if is_instance_valid(dl):
+			dl.global_position = game.city.poi_pos("poi.garage") + Vector2(220, 0)
+		await _wait(0.25)
+		if s.vehicle != null:
+			s.vehicle.request_exit()
+			await _wait(0.3)
+		if is_instance_valid(dl):
+			s.global_position = dl.global_position + Vector2(60, 0)
+			var wb := Game.wanted
+			Input.action_press("interact")
+			await _wait(2.5)
+			Input.action_release("interact")
+			live_spray = wb == 2 and Game.wanted == 0
+		game.spawner.set_physics_process(true)
+	if is_instance_valid(dl):
+		if s.vehicle != dl:
+			s.global_position = dl.global_position + Vector2(0, 40)
+			dl.request_enter(s)
+		dl.global_position = game.city.poi_pos("poi.garage")
+		dl.speed = 0.0
+	for i in 60:
+		if not game.missions.has_active():
+			break
+		await _wait(0.1)
+	await _wait(1.0)
+	if game.hud.dialog_panel.visible:
+		game.hud.hide_dialog()
+	var live_done: bool = (Game.mission_state.get("completed", []) as Array).has("main_03")
+	_check(live_waves and live_spawn and peak_alive <= 6 and not nan_bad and live_cp \
+		and live_spray and live_done and Game.money == 11200 \
+		and absf(Game.armor - 50.0) < 0.5 and int(Game.mission_state.get("main_index", 0)) == 3,
+		"m03_defend_live")
+	if game.hud.result_panel.visible:
+		game.hud.close_result()
+	await _wait(0.2)
+
+	# ---- 60 M03 旧档 revision 迁移
+	if game.missions.has_active():
+		game.missions.abandon()
+	var rev_txt := Loc.t("mission.revision_reset")
+	var rev_n0: int = Game.notify_count(rev_txt)
+	var ms_a := {"main_index": 2, "completed": [], "active": "main_03", "step": 1,
+		"progress": {}, "failed": [], "cooldowns": {}, "auto_started": true,
+		"tutorial_seen": {}, "checkpoint": {}, "slot_cooldowns": {}}
+	_write_save_state(3, ms_a)
+	Game.load_game(3)
+	main._reload_game()
+	await _wait(2.9)
+	game = main.game
+	s = game.player
+	var rev_n1: int = Game.notify_count(rev_txt)
+	var mig_a: bool = str(Game.mission_state.get("active", "")) == "" and rev_n1 - rev_n0 == 1 \
+		and not game.missions.available_for("poi.garage").is_empty() \
+		and int(Game.mission_state.get("main_index", 0)) == 2 and Game.money == 1000
+	await _shot("m03_migration")
+	await _wait(1.4)
+	var ms_b := {"main_index": 2, "completed": ["main_03"], "active": "", "step": 0,
+		"progress": {}, "failed": [], "cooldowns": {}, "auto_started": true,
+		"tutorial_seen": {}, "checkpoint": {}, "slot_cooldowns": {}}
+	_write_save_state(3, ms_b, "码头火并")
+	Game.load_game(3)
+	var sum_title := Loc.save_mission_title((Game.save_info(3) as Dictionary).get("meta", {}))
+	var mig_b: bool = int(Game.mission_state.get("main_index", 0)) == 3 and Game.money == 1000 \
+		and absf(Game.armor) < 0.01 and not game.missions.available_for("poi.cafe").is_empty() \
+		and sum_title == "码头火并"
+	var ms_c := {"main_index": 2, "completed": ["main_01"], "active": "", "step": 0,
+		"progress": {}, "failed": ["main_03"], "cooldowns": {}, "auto_started": true,
+		"tutorial_seen": {}, "checkpoint": {}, "slot_cooldowns": {}}
+	_write_save_state(3, ms_c)
+	Game.load_game(3)
+	var mig_failed_kept: bool = (Game.mission_state.get("failed", []) as Array).has("main_03")
+	game.missions.begin(Data.mission_by_id("main_03"), 0)
+	await _wait(0.2)
+	var mig_failed_cleared: bool = not (Game.mission_state.get("failed", []) as Array).has("main_03")
+	game.hud.hide_dialog()
+	game.missions.abandon()
+	await _wait(0.2)
+	var ms_d := {"main_index": 2, "completed": ["main_01", "main_02"], "active": "main_03",
+		"step": 3, "progress": {}, "failed": [], "cooldowns": {}, "auto_started": true,
+		"tutorial_seen": {}, "checkpoint": {"step": 3},
+		"mission_revision": {"main_03": 2}, "slot_cooldowns": {}}
+	_write_save_state(3, ms_d)
+	Game.load_game(3)
+	var mig_d := str(Game.mission_state.get("active", "")) == "main_03" \
+		and str(Game.mission_state.get("revision_reset", "")) == ""
+	print("[M03-MIGRATION] a=%s b=%s kept=%s cleared=%s d=%s title=%s" % [
+		str(mig_a), str(mig_b), str(mig_failed_kept), str(mig_failed_cleared), str(mig_d), sum_title])
+	_check(mig_a and mig_b and mig_failed_kept and mig_failed_cleared and mig_d,
+		"m03_revision_migration")
+
+	# ---- 61 被捕警察停火
+	await _reset_modals(game)
+	Game.set_wanted(1)
+	Game.money = 1000
+	Game.health = 100.0
+	Game.armor = 0.0
+	Game.protection_t = 0.0
+	Game.player_dead = false
+	if s.vehicle != null:
+		s.vehicle.request_exit()
+		await _wait(0.3)
+	if not game.city.ped_points.is_empty():
+		s.global_position = game.city.ped_points[0]
+		await _wait(0.3)
+	var cop: Pedestrian = game.spawner.spawn_cop(s.global_position + Vector2(24, 0))
+	await _wait(0.4)
+	game._begin_arrest()
+	await _wait(0.3)
+	var fired1 := cop.debug_try_shoot() if is_instance_valid(cop) else true
+	var hp_hold := Game.health
+	await _wait(0.9)
+	var fired2 := cop.debug_try_shoot() if is_instance_valid(cop) else true
+	var stop_ok := not fired1 and not fired2 and Game.health == hp_hold \
+		and not s.dead and not Game.player_dead and Game.arresting
+	await _wait(2.2)
+	var released: bool = not Game.arresting and not game._arresting and Game.wanted == 0
+	# 释放后玩家被送到警局，原警察留在原地；重新在玩家身边生成一名警察验证恢复射击。
+	if is_instance_valid(cop):
+		cop.queue_free()
+	var cop2: Pedestrian = game.spawner.spawn_cop(s.global_position + Vector2(24, 0))
+	await _wait(0.3)
+	var fired3 := cop2.debug_try_shoot() if is_instance_valid(cop2) else false
+	Game.set_wanted(3)
+	game._on_surrender()
+	await _wait(0.25)
+	var hold_resist: bool = not game._arresting and Game.wanted >= 3
+	Game.set_wanted(0)
+	if is_instance_valid(cop2):
+		cop2.queue_free()
+	await _wait(0.2)
+	print("[ARREST-FIRE] fired=%s/%s released=%s recover=%s resist=%s hp=%.1f" % [
+		str(fired1), str(fired2), str(released), str(fired3), str(hold_resist), Game.health])
+	_check(stop_ok and released and fired3 and hold_resist, "arrest_police_hold_fire")
+
+	# ---- 62 夜间状态型断言
+	await _reset_modals(game)
+	game.daynight.hour = 23.5
+	game.daynight._apply()
+	await _wait(0.4)
+	var nf_night := Game.night_factor
+	var lift := s.sprite.self_modulate.r
+	var rim_a := s._rim.modulate.a if s._rim.visible else 0.0
+	var ground_lift: float = game.builder.ground.modulate.r
+	var night_ok: bool = nf_night >= 0.9 and lift > 1.0 and lift <= 1.18 \
+		and s._rim.visible and rim_a >= 0.25 and rim_a <= 0.40 and ground_lift > 1.0
+	await _shot("night_contrast")
+	game.daynight.hour = 12.0
+	game.daynight._apply()
+	await _wait(0.4)
+	var day_ok := Game.night_factor <= 0.1 and s.sprite.self_modulate == Color.WHITE \
+		and not s._rim.visible and absf(game.builder.ground.modulate.r - 1.0) < 0.03
+	game.daynight.hour = 19.5
+	game.daynight._apply()
+	await _wait(0.15)
+	var nf_t1 := Game.night_factor
+	game.daynight.hour = 20.5
+	game.daynight._apply()
+	await _wait(0.15)
+	var nf_t2 := Game.night_factor
+	var trans_ok := nf_t1 > 0.1 and nf_t1 < 0.9 and nf_t2 > nf_t1
+	game.daynight.hour = 19.5
+	game.daynight._apply()
+	print("[NIGHT] nf=%.2f lift=%.2f rim=%.2f ground=%.2f day_ok=%s trans=%.2f/%.2f" % [
+		nf_night, lift, rim_a, ground_lift, str(day_ok), nf_t1, nf_t2])
+	_check(night_ok and day_ok and trans_ok, "night_contrast_state")
+
+	# ---- 63/64 QA Autopilot：F1~F7 / F8~F10（scripted）
+	var ap = preload("res://scripts/test/qa_autopilot.gd").new()
+	ap.name = "QaAutopilotSmoke"
+	add_child(ap)
+	ap.attach(main)
+	ap.shot_cb = Callable(self, "_shot")
+	var r63 := true
+	for id in ["F1", "F2", "F3", "F4", "F5", "F6", "F7"]:
+		r63 = (await ap.run_flow(id)) and r63
+	_check(r63, "qa_input_menu_flow")
+	var r64 := true
+	for id in ["F8", "F9", "F10"]:
+		r64 = (await ap.run_flow(id)) and r64
+	_check(r64, "qa_input_m03_flow")
+	ap.queue_free()
 
 	_finish()
 
@@ -1143,6 +1581,77 @@ func _no_hardcoded_ui_text() -> bool:
 				print("[LINT] hardcoded text in ", path, ": ", val)
 				return false
 	return true
+
+
+# ------------------------------------------------------------------ 模态/Esc 注入
+func _esc_key() -> void:
+	var ev := InputEventAction.new()
+	ev.action = "pause"
+	ev.pressed = true
+	get_viewport().push_input(ev)
+	await get_tree().process_frame
+	var up := InputEventAction.new()
+	up.action = "pause"
+	up.pressed = false
+	get_viewport().push_input(up)
+	await get_tree().process_frame
+
+
+func _key_action(action: String) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	get_viewport().push_input(ev)
+	await get_tree().process_frame
+	var up := InputEventAction.new()
+	up.action = action
+	up.pressed = false
+	get_viewport().push_input(up)
+	await get_tree().process_frame
+
+
+## 清空模态栈与遮罩，保证新用例从零开始（只用于测试收尾段）。
+func _reset_modals(g) -> void:
+	g.hud._show_help = false
+	g.hud.map_open = false
+	g.hud.close_shop()
+	g.hud.close_mission_list()
+	g.hud.hide_dialog()
+	g.hud.close_result()
+	g.pause_menu.visible = false
+	g.pause_menu.panel.visible = true
+	Game.ui_stack.clear()
+	Game._sync_modal(true)
+	Game.player_dead = false
+	Game.arresting = false
+	g._arresting = false
+	g._dead = false
+	get_tree().paused = false
+	await get_tree().process_frame
+
+
+## 构造存档：写入 wrapper 后替换 mission_state/金钱/护甲并重算校验和。
+func _write_save_state(slot: int, ms: Dictionary, title: String = "") -> void:
+	Game.money = 3000
+	Game.save_game(slot)
+	var d: Dictionary = Game._read_json(Game.save_path(slot))
+	var payload: Dictionary = d.get("payload", {})
+	payload["mission_state"] = ms
+	payload["money"] = 1000
+	payload["armor"] = 0.0
+	d["payload"] = payload
+	if title != "":
+		var meta: Dictionary = d.get("meta", {})
+		var summary: Dictionary = meta.get("summary", {})
+		summary["mission_title"] = title
+		summary["mission_title_key"] = ""
+		meta["summary"] = summary
+		d["meta"] = meta
+	d["checksum"] = Game._checksum(payload)
+	var f := FileAccess.open(Game.save_path(slot), FileAccess.WRITE)
+	f.store_string(JSON.stringify(d, "\t"))
+	f.close()
+
 
 
 func _scan_gd(dir: DirAccess, base: String, out: Array) -> void:
@@ -1170,4 +1679,6 @@ func _finish() -> void:
 	else:
 		print("[SMOKE] FAILED: ", _fails)
 	await _wait(0.4)
+	Input.flush_buffered_events()
+	await get_tree().process_frame
 	get_tree().quit()

@@ -73,6 +73,16 @@ func panel_alpha() -> float:
 	return 1.0
 
 
+## Esc：先取消二次确认；未消费时由上层关闭槽位面板。
+func handle_esc() -> bool:
+	if _confirm_slot != -1 or _confirm_delete != -1:
+		_confirm_slot = -1
+		_confirm_delete = -1
+		rebuild()
+		return true
+	return false
+
+
 func rebuild() -> void:
 	if _list == null:
 		return
@@ -158,6 +168,7 @@ func _card(slot: int) -> PanelContainer:
 	else:
 		action.text = Loc.t("menu.load")
 	action.disabled = disabled
+	action.set_meta("qa_id", "slot.%d.action" % slot)
 	action.pressed.connect(func() -> void:
 		if state == "recovered":
 			slot_selected.emit(slot, MODE_RECOVER)
@@ -172,6 +183,7 @@ func _card(slot: int) -> PanelContainer:
 	if mode == "load" and slot > 0 and state != "missing":
 		var del := Button.new()
 		del.text = Loc.t("save.delete") if _confirm_delete != slot else Loc.t("save.delete_confirm")
+		del.set_meta("qa_id", "slot.%d.delete" % slot)
 		del.pressed.connect(func() -> void:
 			if _confirm_delete != slot:
 				_confirm_delete = slot

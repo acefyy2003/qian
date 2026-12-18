@@ -34,6 +34,10 @@ var _revision_notice := ""
 var _defend_t := 0.0
 var _defend_started := false
 var _wave_idx := 0
+## 防守波次可观测计数（供冒烟/QA 断言，不参与玩法）。
+var defend_spawn_count := 0
+var defend_retreat_count := 0
+var defend_wave_log: Array = []
 var _leave_t := 0.0
 var _leave_warned := false
 var _car_critical_sent := false
@@ -355,6 +359,11 @@ func _begin_step(resume: bool = false) -> void:
 	_car_critical_sent = false
 	_spray_t = 0.0
 	_step_time_left = float(st.get("time_limit", 0.0))
+	if str(st.get("type", "")) == "defend":
+		# 只在进入防守阶段时清零波次统计，避免推进到喷漆时把证据抹掉。
+		defend_spawn_count = 0
+		defend_retreat_count = 0
+		defend_wave_log = []
 	var target := _step_target(st)
 	var obj := Loc.t(str(st.get("obj", "")))
 	objective_changed.emit(obj)
@@ -629,7 +638,8 @@ func _check_step(delta: float) -> void:
 
 
 func _smoke_mode() -> bool:
-	return "--smoke" in OS.get_cmdline_args() or "--smoke" in OS.get_cmdline_user_args()
+	return "--smoke" in OS.get_cmdline_args() or "--smoke" in OS.get_cmdline_user_args() \
+		or "--qa-input" in OS.get_cmdline_args() or "--qa-input" in OS.get_cmdline_user_args()
 
 
 ## 冒烟专用：快进防守计时；正常游玩不生效。
@@ -713,19 +723,28 @@ func _spawn_defend_wave(st: Dictionary, idx: int) -> void:
 	var waves: Array = st.get("waves", [])
 	if idx < 0 or idx >= waves.size():
 		return
-	var alive := 0
-	for e in _enemies:
-		if is_instance_valid(e) and not (e as Pedestrian).dead:
-			alive += 1
+	var wave: Dictionary = waves[idx]
+	var need := int(wave.get("count", 3))
 	var max_alive := int(st.get("max_alive", 6))
-	var count := mini(int((waves[idx] as Dictionary).get("count", 3)), maxi(0, max_alive - alive))
-	if count <= 0:
+	var guarantee := bool(st.get("wave_spawn_guarantee", false))
+	if guarantee:
+		# 保证每波生成：空位不足时最老一波撤退/清理，总生成不缩水、同屏不超上限。
+		var alive := _defend_alive()
+		while alive + need > max_alive and alive > 0:
+			if not _retreat_oldest():
+				break
+			alive -= 1
+		need = mini(need, maxi(0, max_alive - _defend_alive()))
+	else:
+		need = mini(need, maxi(0, max_alive - _defend_alive()))
+	if need <= 0:
 		return
 	var base := _step_target(st)
 	if not is_instance_valid(_vehicle_map.get(str(st.get("require_vehicle", "")), null)):
 		base = city.poi_pos(str(st.get("target", "")))
 	var sr: Array = st.get("spawn_radius", [360, 520])
-	for i in count:
+	var spawned := 0
+	for i in need:
 		var ang := randf() * TAU
 		var d := randf_range(float(sr[0]), float(sr[1]))
 		var ped := spawner.spawn_ped("gang", base + Vector2(cos(ang), sin(ang)) * d, base)
@@ -733,7 +752,37 @@ func _spawn_defend_wave(st: Dictionary, idx: int) -> void:
 			ped.hostile = true
 			ped.died.connect(_on_enemy_died)
 			_enemies.append(ped)
+			spawned += 1
+			defend_spawn_count += 1
+	if spawned <= 0:
+		return
+	defend_wave_log.append({"idx": idx, "t": _defend_t, "count": spawned})
 	Game.say(Loc.t("notify.m03_wave", {"n": idx + 1}), Cfg.ACCENT, 1)
+
+
+func _defend_alive() -> int:
+	var alive := 0
+	for e in _enemies:
+		if is_instance_valid(e) and not (e as Pedestrian).dead:
+			alive += 1
+	return alive
+
+
+## 撤退最老的一批敌人：静默清理，不算击杀、不掉落、不加钱/通缉。
+func _retreat_oldest() -> bool:
+	var living: Array = []
+	for e in _enemies:
+		if is_instance_valid(e) and not (e as Pedestrian).dead:
+			living.append(e)
+	if living.is_empty():
+		return false
+	living.sort_custom(func(a, b): return a.get_instance_id() < b.get_instance_id())
+	var victim = living[0]
+	_enemies.erase(victim)
+	victim.hostile = false
+	victim.queue_free()
+	defend_retreat_count += 1
+	return true
 
 
 func _end_defend() -> void:

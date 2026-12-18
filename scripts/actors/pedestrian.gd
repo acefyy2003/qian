@@ -33,6 +33,7 @@ var _walk_t := 0.0
 var _despawn_t := 0.0
 var _shoot_flash := 0.0
 var _shoot_anim := 0.0
+var _last_shot_ok := false
 var _stuck := 0.0
 var _surrender_t := 0.0
 var _surrender_cash := 0
@@ -394,6 +395,7 @@ func _gang_ai(delta: float) -> void:
 
 
 func _try_shoot(target_player, delta: float, chance: float) -> void:
+	_last_shot_ok = false
 	if Game.arresting or Game.player_dead:
 		return
 	if not can_shoot or fire_cd > 0.0 or target_player.dead:
@@ -407,6 +409,7 @@ func _try_shoot(target_player, delta: float, chance: float) -> void:
 	var dir := (target_pos - origin).normalized()
 	if not Combat.has_line_of_sight(get_world_2d(), origin, target_pos, 1):
 		return
+	_last_shot_ok = true
 	var spread := deg_to_rad(randf_range(3.5, 7.5))
 	dir = dir.rotated(randf_range(-spread, spread))
 	_shoot_dir = _dir_from_vec(dir, _face)
@@ -418,6 +421,21 @@ func _try_shoot(target_player, delta: float, chance: float) -> void:
 	Effects.instance.muzzle(origin, dir, 0.8)
 	Audio.sfx_at(str(wd.get("sfx", "pistol")), global_position, -4.0, randf_range(0.95, 1.1))
 	_shoot_flash = 0.12
+
+
+## 冒烟/QA 专用：强制走一次开火判断，返回是否真的开火（被捕/死亡/无视线均返回 false）。
+func debug_try_shoot() -> bool:
+	var smoke := "--smoke" in OS.get_cmdline_args() or "--smoke" in OS.get_cmdline_user_args() \
+		or "--qa-input" in OS.get_cmdline_args() or "--qa-input" in OS.get_cmdline_user_args()
+	if not smoke:
+		return false
+	var p := get_tree().get_first_node_in_group("player")
+	if p == null:
+		return false
+	fire_cd = 0.0
+	can_shoot = true
+	_try_shoot(p, 0.0, 1.0)
+	return _last_shot_ok
 
 
 func on_gunfire(pos: Vector2) -> void:

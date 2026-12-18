@@ -33,6 +33,7 @@ func _ready() -> void:
 	Loc.bind(lang_lbl, "settings.language")
 	_lang_btn = Button.new()
 	_lang_btn.text = "中文 / English"
+	_lang_btn.set_meta("qa_id", "settings.lang")
 	_lang_btn.pressed.connect(func() -> void:
 		Loc.toggle_language()
 		Loc.refresh_bindings())
@@ -81,6 +82,7 @@ func _ready() -> void:
 
 	var close := Button.new()
 	Loc.bind(close, "menu.close")
+	close.set_meta("qa_id", "settings.close")
 	close.pressed.connect(func() -> void:
 		Audio.sfx("ui_click", -8.0)
 		closed.emit())

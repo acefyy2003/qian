@@ -143,6 +143,7 @@ func _build() -> void:
 	scroll.add_child(shop_box)
 	shop_close = Button.new()
 	Loc.bind(shop_close, "menu.close")
+	shop_close.set_meta("qa_id", "shop.close")
 	shop_close.pressed.connect(close_shop)
 	sv.add_child(shop_close)
 
@@ -160,6 +161,7 @@ func _build() -> void:
 	rv.add_child(result_sub)
 	result_close = Button.new()
 	Loc.bind(result_close, "menu.close")
+	result_close.set_meta("qa_id", "result.close")
 	result_close.pressed.connect(hide_mission_failed)
 	result_close.visible = false
 	rv.add_child(result_close)
@@ -211,9 +213,11 @@ func show_arrest(fine: int) -> void:
 	_arrest_t = 0.0
 	_death = false
 	map_open = false
+	Game.pop_ui("map")
 	if result_panel and result_panel.visible:
 		_stash_result()
 		result_panel.visible = false
+		Game.pop_ui("result")
 
 
 func hide_arrest() -> void:
@@ -295,11 +299,13 @@ func _on_paint() -> void:
 func show_death() -> void:
 	_death = true
 	map_open = false
+	Game.pop_ui("map")
 	_arrest = false
 	# 死亡优先级最高：先收起已显示的结果面板，失败参数挂起。
 	if result_panel and result_panel.visible:
 		_stash_result()
 		result_panel.visible = false
+		Game.pop_ui("result")
 
 
 func hide_death(flush: bool = true) -> void:
@@ -588,6 +594,7 @@ func _process(delta: float) -> void:
 		result_t -= delta
 		if result_t <= 0.0:
 			result_panel.visible = false
+			Game.pop_ui("result")
 	for n in _notifs:
 		n["t"] -= delta * 0.7
 	_notifs = _notifs.filter(func(n): return n["t"] > 0.0)
@@ -714,7 +721,8 @@ func show_mission_list(poi_id: String, list: Array) -> void:
 	if list.is_empty():
 		var empty := _label(Loc.t("mission.none"), 22, Cfg.TEXT_DIM)
 		list_box.add_child(empty)
-	for m in list:
+	for mi in list.size():
+		var m: Dictionary = list[mi]
 		var card := PanelContainer.new()
 		list_box.add_child(card)
 		var v := VBoxContainer.new()
@@ -738,6 +746,7 @@ func show_mission_list(poi_id: String, list: Array) -> void:
 		v.add_child(r)
 		var btn := Button.new()
 		btn.text = Loc.t("mission.accept")
+		btn.set_meta("qa_id", "mission.accept.%d" % mi)
 		btn.pressed.connect(func() -> void:
 			close_mission_list()
 			if missions:
@@ -745,6 +754,7 @@ func show_mission_list(poi_id: String, list: Array) -> void:
 		v.add_child(btn)
 	var leave := Button.new()
 	leave.text = Loc.t("menu.close")
+	leave.set_meta("qa_id", "mission.list.close")
 	leave.pressed.connect(close_mission_list)
 	list_box.add_child(leave)
 	var was_open := list_panel.visible
@@ -791,6 +801,7 @@ func open_shop(poi_id: String) -> void:
 		var btn := Button.new()
 		var kind := str(item.get("kind", ""))
 		btn.text = Loc.t("shop.buy")
+		btn.set_meta("qa_id", "shop.buy." + kind)
 		btn.disabled = (not Game.can_afford(price)) or (kind == "weapon" and Game.has_weapon(str(item.get("id", ""))))
 		if kind == "weapon" and Game.has_weapon(str(item.get("id", ""))):
 			btn.text = Loc.t("shop.owned")
@@ -879,6 +890,8 @@ func show_mission_result(mission: Dictionary, success: bool, text: String) -> vo
 	result_panel.visible = true
 	result_t = 5.0
 	result_close.visible = false
+	# 结果面板入栈但不暂停世界（QA-1301 / 模态栈契约）。
+	Game.push_ui("result")
 
 
 ## 失败面板：持久显示，关闭后 HUD 仍保留回发布点/检查点指引。
@@ -896,6 +909,7 @@ func show_mission_failed(title_key: String, reason: String, retry: bool, giver_p
 	_render_result("")
 	result_panel.visible = true
 	result_close.visible = true
+	Game.push_ui("result")
 
 
 func _stash_result() -> void:
@@ -914,8 +928,18 @@ func _flush_pending_failure() -> void:
 
 
 func hide_mission_failed() -> void:
-	if result_panel and result_panel.visible and _result_persistent:
+	if result_panel and result_panel.visible:
 		result_panel.visible = false
+	Game.pop_ui("result")
+
+
+## Esc/关闭按钮/成功自动关闭的统一出口：只隐藏可见面板并弹一次 result。
+func close_result() -> void:
+	if result_panel == null:
+		return
+	if result_panel.visible:
+		result_panel.visible = false
+	Game.pop_ui("result")
 
 
 func _poi_name(pid: String) -> String:
@@ -943,42 +967,25 @@ func _render_result(text: String) -> void:
 # ------------------------------------------------------------------ 输入
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") or event.is_action_pressed("confirm"):
-		if dialog_panel.visible:
+		if dialog_panel.visible and Game.top_modal() == "dialog":
 			advance_dialog()
 			get_viewport().set_input_as_handled()
-			return
+		return
 	if event.is_action_pressed("map"):
-		if menu_allowed():
-			_toggle_map()
+		if map_allowed():
+			if map_open:
+				close_map()
+			else:
+				open_map()
 			get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("pause"):
-		if result_panel and result_panel.visible and _result_persistent:
-			hide_mission_failed()
-			get_viewport().set_input_as_handled()
-			return
-		if _show_help:
-			_close_help()
-			get_viewport().set_input_as_handled()
-			return
-		if shop_panel.visible:
-			close_shop()
-			get_viewport().set_input_as_handled()
-			return
-		if list_panel.visible:
-			close_mission_list()
-			get_viewport().set_input_as_handled()
-			return
-		if dialog_panel.visible:
-			hide_dialog()
-			get_viewport().set_input_as_handled()
-			return
 	if event.is_action_pressed("help"):
-		if _show_help:
-			_close_help()
-		else:
-			_open_help()
-		get_viewport().set_input_as_handled()
+		if help_allowed():
+			if _show_help:
+				close_help()
+			else:
+				open_help()
+			get_viewport().set_input_as_handled()
 
 
 func star_panel_rect() -> Rect2:
@@ -1009,26 +1016,53 @@ func minimap_rect() -> Rect2:
 
 
 func menu_allowed() -> bool:
-	return not Game.player_dead and not Game.arresting
+	return not Game.player_dead and not Game.arresting and not Game.loading \
+		and not Game.any_modal_open()
+
+
+func map_allowed() -> bool:
+	return Game.top_modal() == "map" or menu_allowed()
+
+
+func help_allowed() -> bool:
+	return Game.top_modal() == "help" or menu_allowed()
+
+
+func open_map() -> void:
+	if map_open:
+		return
+	map_open = true
+	Game.push_ui("map")
+
+
+func close_map() -> void:
+	map_open = false
+	Game.pop_ui("map")
 
 
 func _toggle_map() -> void:
-	map_open = not map_open
 	if map_open:
-		Game.push_ui("map")
-	else:
-		Game.pop_ui("map")
+		close_map()
+	elif map_allowed():
+		open_map()
 
 
-func _open_help() -> void:
+func open_help() -> void:
 	_show_help = true
 	Game.push_ui("help")
 
 
+func close_help() -> void:
+	_show_help = false
+	Game.pop_ui("help")
+
+
+func _open_help() -> void:
+	open_help()
+
+
 func _close_help() -> void:
-	if _show_help:
-		_show_help = false
-		Game.pop_ui("help")
+	close_help()
 
 
 func _apply_language() -> void:

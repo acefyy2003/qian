@@ -337,6 +337,8 @@
 					}
 				],
 				"max_alive": 6,
+				"wave_spawn_guarantee": true,
+				"wave_overflow": "retreat_oldest",
 				"spawn_radius": [
 					360,
 					520

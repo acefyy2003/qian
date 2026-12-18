@@ -9,9 +9,21 @@ signal ammo_changed(mag: int, reserve: int)
 signal notify(text: String, color: Color)
 signal player_died
 signal ui_changed(kind: String, open: int)
+## 统一模态栈：Esc 只请求关闭栈顶，由拥有者真正关闭并 pop（QA-1301）。
+signal close_modal_requested(kind: String)
 
 const SAVE_VERSION := 2
-const GAME_VERSION := "0.1.3"
+const GAME_VERSION := "0.1.4"
+## 模态 kind → 是否暂停世界；结果面板入栈但不暂停世界。
+const MODAL_PAUSES := {
+	"pause": true,
+	"map": true,
+	"shop": true,
+	"dialog": true,
+	"mission_list": true,
+	"help": true,
+	"result": false,
+}
 const DEFAULT_START_POS := Vector2(1968, 5344)
 const MAX_SLOT := 3
 
@@ -137,36 +149,73 @@ func _emit_all() -> void:
 
 
 # ------------------------------------------------------------------ 模态 UI
-func push_ui(kind: String) -> void:
-	ui_open += 1
-	ui_stack.append(kind)
-	ui_kind = kind
-	if get_tree() != null:
-		get_tree().paused = true
-	ui_changed.emit(ui_kind, ui_open)
+## 统一 LIFO 栈：同一 kind 不重复入栈；元素 {kind, pauses_world}。
+func push_ui(kind: String, pauses_world: int = -1) -> void:
+	if kind == "":
+		return
+	for e in ui_stack:
+		if str((e as Dictionary).get("kind", "")) == kind:
+			_sync_modal(true)
+			return
+	var pauses := bool(MODAL_PAUSES.get(kind, true)) if pauses_world < 0 else pauses_world == 1
+	ui_stack.append({"kind": kind, "pauses_world": pauses})
+	_sync_modal(true)
 
 
+## 只移除指定 kind（幂等）；kind 为空时弹栈顶；不减少其他层。
 func pop_ui(kind: String = "") -> void:
-	if ui_open <= 0:
-		ui_open = 0
-		ui_kind = "none"
-		ui_stack = []
+	if ui_stack.is_empty():
+		_sync_modal(true)
+		return
+	if kind == "":
+		ui_stack.pop_back()
 	else:
-		ui_open -= 1
-		if ui_stack.is_empty():
-			pass
-		elif kind == "" or str(ui_stack.back()) == kind:
-			ui_stack.pop_back()
-		else:
-			ui_stack.erase(kind)
-		ui_kind = str(ui_stack.back()) if ui_open > 0 and not ui_stack.is_empty() else "none"
-	if ui_open == 0 and get_tree() != null and not arresting and not loading and not player_dead:
-		get_tree().paused = false
-	ui_changed.emit(ui_kind, ui_open)
+		for i in range(ui_stack.size() - 1, -1, -1):
+			if str((ui_stack[i] as Dictionary).get("kind", "")) == kind:
+				ui_stack.remove_at(i)
+				break
+	_sync_modal(true)
+
+
+func _sync_modal(emit_signal: bool = false) -> void:
+	ui_open = ui_stack.size()
+	ui_kind = top_modal() if ui_open > 0 else "none"
+	if get_tree() != null:
+		if any_pausing_modal():
+			get_tree().paused = true
+		elif not arresting and not loading and not player_dead:
+			get_tree().paused = false
+	if emit_signal:
+		ui_changed.emit(ui_kind, ui_open)
+
+
+func top_modal() -> String:
+	if ui_stack.is_empty():
+		return ""
+	return str((ui_stack.back() as Dictionary).get("kind", ""))
+
+
+func modal_depth() -> int:
+	return ui_stack.size()
 
 
 func any_modal_open() -> bool:
-	return ui_open > 0
+	return not ui_stack.is_empty()
+
+
+func any_pausing_modal() -> bool:
+	for e in ui_stack:
+		if bool((e as Dictionary).get("pauses_world", true)):
+			return true
+	return false
+
+
+## Esc 唯一入口：只请求关闭栈顶，不直接弹栈。
+func request_close_top() -> void:
+	var top := top_modal()
+	if top == "":
+		return
+	close_modal_requested.emit(top)
 
 
 # ------------------------------------------------------------------ 金钱

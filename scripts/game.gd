@@ -114,6 +114,7 @@ func _ready() -> void:
 	pause_menu.load_slot_requested.connect(_load_slot)
 	pause_menu.abandon_requested.connect(_on_abandon)
 	pause_menu.menu_requested.connect(_to_menu)
+	Game.close_modal_requested.connect(_on_close_modal)
 
 	player.interact_pressed.connect(_on_interact)
 	player.died.connect(_on_player_died)
@@ -481,15 +482,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.hide_death()
 		_dead = false
 		get_viewport().set_input_as_handled()
+
+
+## Esc 唯一入口（由 main.gd 在任意暂停状态下转发）：死亡/被捕/载入忽略，否则只关栈顶。
+func handle_esc() -> void:
+	if _dead or _arresting or Game.loading:
 		return
-	if event.is_action_pressed("pause"):
-		if _dead or _arresting or Game.ui_kind != "none":
-			return
-		if pause_menu.visible:
-			_resume()
-		else:
-			_open_pause()
-		get_viewport().set_input_as_handled()
+	if Game.top_modal() != "":
+		Game.request_close_top()
+		return
+	if pause_menu.visible:
+		_resume()
+	else:
+		_open_pause()
+
+
+## 栈顶拥有者关闭；暂停菜单的子视图（设置/槽位）先返回主面板，再关暂停。
+func _on_close_modal(kind: String) -> void:
+	match kind:
+		"pause":
+			if not pause_menu.handle_esc():
+				_resume()
+		"map":
+			hud.close_map()
+		"shop":
+			hud.close_shop()
+		"dialog":
+			hud.hide_dialog()
+		"mission_list":
+			hud.close_mission_list()
+		"help":
+			hud.close_help()
+		"result":
+			hud.close_result()
 
 
 func _open_pause() -> void:

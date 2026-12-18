@@ -17,6 +17,15 @@ func _ready() -> void:
 		await get_tree().process_frame
 		runner.run()
 		return
+	if "--qa-input" in args or "--qa-input" in OS.get_cmdline_user_args():
+		show_menu()
+		var ap := preload("res://scripts/test/qa_autopilot.gd").new()
+		ap.name = "QaAutopilot"
+		add_child(ap)
+		await get_tree().process_frame
+		ap.attach(self)
+		ap.run_all()
+		return
 	if "--autostart" in args or "--autostart" in OS.get_cmdline_user_args():
 		_start_new()
 		return
@@ -28,6 +37,9 @@ func show_menu() -> void:
 	if is_instance_valid(game):
 		game.queue_free()
 		game = null
+	if is_instance_valid(menu):
+		menu.queue_free()
+		menu = null
 	menu = MainMenu.new()
 	menu.name = "MainMenu"
 	add_child(menu)
@@ -99,7 +111,16 @@ func _reload_game() -> void:
 
 
 ## F11 全屏：放在常驻入口节点，任意 UI/暂停下都可用。
+## Esc 唯一入口：入口节点始终 PROCESS_MODE_ALWAYS，暂停时也能收到，再转发给世界/菜单。
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("fullscreen"):
 		Cfg.set_setting("fullscreen", not bool(Cfg.settings.get("fullscreen", false)))
 		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("pause"):
+		if is_instance_valid(game):
+			game.handle_esc()
+			get_viewport().set_input_as_handled()
+		elif is_instance_valid(menu):
+			menu.handle_esc()
+			get_viewport().set_input_as_handled()

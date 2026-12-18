@@ -104,6 +104,7 @@ func _ready() -> void:
 func _button(key: String, cb: Callable) -> Button:
 	var b := Button.new()
 	Loc.bind(b, key)
+	b.set_meta("qa_id", key)
 	b.custom_minimum_size = Vector2(380, 46)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 23)
@@ -126,6 +127,22 @@ func close() -> void:
 	if visible:
 		visible = false
 		Game.pop_ui("pause")
+
+
+## Esc 子视图：槽位/设置先回主面板（pause 仍在栈中），主面板返回 false 由调用方关闭暂停。
+func handle_esc() -> bool:
+	if slots.visible:
+		if slots.handle_esc():
+			return true
+		slots.visible = false
+		_slots_dim.visible = false
+		panel.visible = true
+		return true
+	if settings.visible:
+		settings.visible = false
+		panel.visible = true
+		return true
+	return false
 
 
 func open_settings() -> void:
