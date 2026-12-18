@@ -10,11 +10,11 @@
 | P1 | Linux 三档原生运行 + 冒烟 | **PASS**（70/70 ×3，actual == requested） | 下方三档表；`game-build-v0.1.5/logs/smoke-<tier>.log` |
 | P2 | Windows 实机启动/冒烟 | **BLOCKED** | 只导出 `.exe`，沙箱无 Windows |
 | P3 | GPU 帧率/显存 | **BLOCKED** | llvmpipe，无显卡 |
-| P4 | 1440p M03 live ×10 | 待填 | `stress/` |
-| P5 | 正常启动读 4 槽，内容不变 | **PASS（哨兵）** | `sentinel/sentinel_before/after.txt` |
-| P6 | 正式包拒绝测试参数、零写档 | **PASS** | `release-gate.log`（退出码 2） |
+| P4 | 1440p M03 live ×10 | **PASS**（10/10，零 `area_set_shape_disabled`） | `game-build-v0.1.5/stress/1440-10x/` |
+| P5 | 正常启动不写档，4 槽/设置/哨兵不变 | **PASS（哨兵）** | `sentinel/sentinel_before/after.txt` |
+| P6 | 正式包拒绝测试参数、零写档 | **PASS** | `logs/release-gate.log`（退出码 2） |
 | P7 | 真实音频 25 项 | **BLOCKED** | ALSA 失败 → dummy |
-| P8 | 人工手测 | **BLOCKED（需真人）** | `manual-regression.md` |
+| P8 | 人工手测 | **BLOCKED（需真人）** | `qa-report/manual-regression.md` |
 
 ## P1 三档冒烟
 
@@ -32,18 +32,20 @@
 命令：`scripts/qa/m03_stress_10x.sh`（`SMOKE_M03_STRESS=1`，完整 60 s 三波，不调用 `debug_skip_defend`）。
 
 - 每轮断言：`waves=3`、`spawn=9`、`peak<=6`、`retreat<=3`、`area_set_shape_disabled` 计数 **0**。
-- 结果：待填。
+- 结果：**10/10 PASS**，每轮 `waves=3 spawn=9 peak=6 retreat=3 cp=true step=4`，`warn=0`，退出码 0；见 `stress/1440-10x/run-1..10.log`。
 
 ## P5 哨兵 / kill -9
 
 `scripts/qa/sentinel_check.sh`：
-- 预置真实用户目录：`save_0..3.json`、`save_2.json.bak`、`settings.json`、`sentinel.txt`。
-- `--smoke` ×2、`--qa-input` ×2（wrapper 隔离）。
-- 直接以用户目录跑 `--smoke`，出现 `qa_save_*` 后 `kill -9`。
-- 正常启动 `--quit-after 180`（无测试参数）。
-- 前后 `size / mtime(ns) / sha256` 全一致 → PASS。
+- 预置真实用户目录：`save_0..3.json`、`save_2.json.bak`、`settings.json`、`sentinel.txt`（共 7 个文件）。
+- `--smoke` ×2：均 70/70、退出码 0（wrapper 外部 XDG + 游戏内 QA 根）。
+- `--qa-input` ×2：均 `ALL PASS`、退出码 0。
+- 直接以用户目录跑 `--smoke`，出现 `qa_save_*` 后 `kill -9`（pid 14380）。
+- 正常启动 `--quit-after 180`（无测试参数）：退出码 0。
+- 前后 `size / mtime(ns) / sha256` **完全一致**，`diff` 为空 → PASS。
 
-结果：待填。
+证据：`sentinel/sentinel_before.txt`、`sentinel_after.txt`、`sentinel_diff.txt`（空）、`kill9.log`、`normal-start.log`。
+说明：本项证明“正常启动与测试运行都不改用户存档/设置”；4 槽的可读性由存档层单测与哨兵文件 hash 不变共同保证，未做真人读档。
 
 ## P6 正式包门禁
 
