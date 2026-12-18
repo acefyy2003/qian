@@ -92,3 +92,9 @@
 - `--qa-input` 连跑 2 次：F1~F10 全部 PASS，`failures=0`。
 - 日志：`build/qa-input-v0.1.4/qa-input.log`、`qa-input-run1.log`、`qa-input-smoke.log`。
 - 性质：`Input.parse_input_event` 注入点击/按键，**scripted，不是人工通过**；人工结论仍为 BLOCKED。
+
+## 9. 已知退出期告警（不影响运行）
+
+- 2560×1440 冒烟结束偶发：`41 ObjectDB instances were leaked at exit` + `3 resources still in use at exit`；720p/1080p 未出现，导出包 `--quit-after` 启动也有 4/2。
+- 发生在 `get_tree().quit()` 之后，运行期 64/64、57 张截图与交互均正常；判断为 Godot 退出期资源/注入事件缓存，不构成本轮验收失败。
+- 已在 `_finish()`/`run_all()` 前调用 `Input.flush_buffered_events()`，1080p 已消除；1440p 仍偶发，留待后续用 `--verbose` 清理。

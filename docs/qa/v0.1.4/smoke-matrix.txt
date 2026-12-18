@@ -15,6 +15,7 @@
 - 三档 `actual == requested`，无 `SCRIPT ERROR`；旧 55 项断言与通过条件未改写。
 - 新增 9 项：`modal_stack_esc`、`modal_lifo_pause_scope`、`modal_idempotent_double_esc`、`m03_defend_live`、`m03_revision_migration`、`arrest_police_hold_fire`、`night_contrast_state`、`qa_input_menu_flow`、`qa_input_m03_flow`。
 - 截图 42 → 57 张：旧 0~41 编号/顺序不变，新增 42~56 共 15 张。
+- 退出期：1440p 偶发 ObjectDB/资源 “still in use” 告警，发生在 `quit()` 之后，运行期断言与截图正常；详见 `platform-verification.md` §9。
 
 ### 1.1 旧 55 项（v0.1.3 保留，逐项 PASS）
 
