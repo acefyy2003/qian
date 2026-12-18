@@ -5,7 +5,7 @@ extends Node
 var main: Node
 var fails: Array = []
 var shot_cb: Callable = Callable()
-var log_path := "res://build/qa-input-v0.1.4/qa-input.log"
+var log_path := ""
 var _log_ready := false
 var _saved_money := 0
 
@@ -13,7 +13,9 @@ var _saved_money := 0
 func attach(m: Node) -> void:
 	main = m
 	if "--smoke" in OS.get_cmdline_args() or "--smoke" in OS.get_cmdline_user_args():
-		log_path = "res://build/qa-input-v0.1.4/qa-input-smoke.log"
+		log_path = Qa.qa_input_dir().path_join("run-smoke.log")
+	else:
+		log_path = Qa.qa_input_log_path()
 
 
 # ------------------------------------------------------------------ 日志
@@ -21,7 +23,7 @@ func _log(s: String) -> void:
 	print("[QA-INPUT] ", s)
 	if not _log_ready:
 		_log_ready = true
-		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/qa-input-v0.1.4"))
+		DirAccess.make_dir_recursive_absolute(Qa.qa_input_dir())
 		var head := FileAccess.open(log_path, FileAccess.WRITE)
 		if head:
 			head.store_line("[QA-INPUT] scripted, non-human; engine event injection (H-01)")
@@ -124,8 +126,9 @@ func _shot(name: String) -> void:
 		return
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/qa-input-v0.1.4"))
-	img.save_png(ProjectSettings.globalize_path("res://build/qa-input-v0.1.4/%s.png" % name))
+	var dir := Qa.shots_dir("qa-input")
+	DirAccess.make_dir_recursive_absolute(dir)
+	img.save_png(dir.path_join("%s.png" % name))
 
 
 func _game():

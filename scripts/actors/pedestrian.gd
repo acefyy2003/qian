@@ -44,6 +44,8 @@ var variant := 0
 var killed_by_player := false
 var robbable := true
 var mission_npc := false
+## 延迟清理标记：已退出活跃列表，等待物理帧结束后释放（QA-1402）。
+var retiring := false
 
 
 func _ready() -> void:
@@ -150,7 +152,7 @@ func setup(f: String, pos: Vector2, atk: Vector2 = Vector2.ZERO) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if dead:
+	if dead or retiring:
 		return
 	fire_cd = maxf(0.0, fire_cd - delta)
 	scared = maxf(0.0, scared - delta)
@@ -321,7 +323,7 @@ func _drop_cash(amount: int = -1) -> void:
 
 
 func is_robbable() -> bool:
-	return not dead and not in_vehicle and robbable and not mission_npc \
+	return not dead and not retiring and not in_vehicle and robbable and not mission_npc \
 		and faction == "civilian" and state != "surrender"
 
 
@@ -449,7 +451,7 @@ func on_gunfire(pos: Vector2) -> void:
 
 
 func take_damage(amount: float, dir: Vector2 = Vector2.ZERO, source = null) -> void:
-	if dead:
+	if dead or retiring:
 		return
 	if source is Player:
 		killed_by_player = true

@@ -8,6 +8,7 @@ var missions: Array = []
 var city: Dictionary = {}
 var crime: Dictionary = {}
 var building_style: Dictionary = {}
+var interior_style: Dictionary = {}
 var strings: Dictionary = {}
 
 
@@ -18,6 +19,7 @@ func _ready() -> void:
 	city = _json("res://data/city.json")
 	crime = _json("res://data/crime.json")
 	building_style = _json("res://data/building_style.json")
+	interior_style = _json("res://data/interior_style.json")
 	var m = _json("res://data/missions.json")
 	missions = m if m is Array else []
 

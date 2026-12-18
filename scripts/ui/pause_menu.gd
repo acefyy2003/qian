@@ -158,6 +158,10 @@ func _open_slots(mode: String) -> void:
 	slots.open(mode)
 
 
+func open_slots(mode: String) -> void:
+	_open_slots(mode)
+
+
 ## 供冒烟断言：读档暗底 alpha（面板关闭时为 0）。
 func slots_backdrop_alpha() -> float:
 	if _slots_dim == null or not _slots_dim.visible:

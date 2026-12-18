@@ -300,6 +300,8 @@ func _muzzle_pos() -> Vector2:
 
 
 func _shoot() -> void:
+	if not Game.indoor.is_empty():
+		return
 	var kind := Game.weapon_kind()
 	if kind == "melee":
 		_melee_attack()

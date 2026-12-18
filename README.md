@@ -5,11 +5,59 @@
 原创城市、角色、任务、武器、载具、音乐与音效；不使用任何既有作品的名称、角色、剧情、音乐或素材。
 设计文档见 [`docs/design/`](docs/design/)（01~10 号文档与 data-examples）。
 
-当前版本：**v0.1.4**（第五轮迭代：统一模态栈 + `--qa-input` 10 条 UI 流程 + M03 60 s 三波实跑 + 冒烟 64 项 + 有限美术 P1 交付）。
+当前版本：**v0.1.5**（第六轮迭代：测试三层隔离 + 1440p 延迟清理压测 + 4 车接入 + 安全屋室内样板 + M04 白盒 + 冒烟 70 项）。
 
 ---
 
-## 0. v0.1.4 本轮新增
+## 0. v0.1.5 本轮新增
+
+### 测试隔离（QA-1401，按 P0 处理）
+
+- 新增 `Qa` 自动加载（`scripts/core/qa.gd`）：测试运行使用独立 `QA_ROOT`（默认 `user://qa_runs/<run_id>/`，可用 `BLACKTIDE_QA_ROOT` 指定），内含 `save/`、`logs/`、`shots/`、`qa-input/`、`settings.json`；run_id 形如 `YYYYMMDD-HHmmss-<pid>`，保留最近 5 次。
+- 测试存档命名空间 `qa_save_0..3.json`；`save_path / has_save / save_info / delete_save / save_game / load_game` 全部走测试分支，`--qa-input` 删除槽 3 只删 QA 根。
+- 测试设置写 `QA_ROOT/settings.json`；截图/日志写 `QA_ROOT/shots|logs|qa-input`，不再写 `res://build`；两次 QA 输入日志为 `run-1.log`、`run-2.log`。
+- **正式包门禁**：release 构建带 `--smoke`/`--qa-input` 时打印 `test mode disabled in release`、退出码 2、零写入、不进入世界；新增 `Linux QA` 导出预设（`qa` feature）。
+- 验收脚本：`scripts/qa/run-smoke.sh`、`run-qa-input.sh`（外部 `XDG_DATA_HOME` + 游戏内 QA 根双重隔离）、`sentinel_check.sh`（预置 4 槽 + `.bak` + settings + sentinel，跑 `--smoke`×2、`--qa-input`×2、`kill -9`×1、正常启动，比对 SHA256/size/mtime）。
+
+### 延迟清理与 1440p 压测（QA-1402）
+
+- 防守撤退/结束改为 `retiring` 标记：立即退出活跃列表、停止 AI/攻击/受伤、`set_deferred` 碰撞、`call_deferred` 释放；不延迟生成与波次计时，撤退仍不计击杀/掉落/通缉。
+- 新增 `scripts/qa/m03_stress_10x.sh` 与 `SMOKE_M03_STRESS=1`：1440p 完整 60 s 三波 ×10，断言 `area_set_shape_disabled` 计数 0、waves=3/spawn=9/峰值 ≤6/retreat ≤3。
+- 冒烟新增第 70 项 `m03_delayed_cleanup_stress`：强制三波满员/撤退，断言计数与活跃峰值。
+
+### 4 车接入（van / SUV / 帮派 / 拖车）
+
+- `data/vehicles.json`：van/SUV/帮派改用 kit 新图，`sprite_rotation_deg=-90`、`collision_size=[22,70]/[22,54]`、旧图保留为 `legacy_sprite`；新增拖车 `tow`（96×32、血量 620、重量 2.4、`tow_hook` 预留）。
+- 贴图回退：新图 → `legacy_sprite` → 空，同一车型只记录一次；`[VEHICLE] fallback id=...` 可审计。
+- 交通：van/SUV 按权重生成；帮派/拖车 `traffic_weight` 缺省，不进入普通交通；拖车**不做挂接/拖拽物理、不做 S03**。
+- 冒烟 `vehicle_assets_4`：四车四向吸附、碰撞尺寸、出口安全点、旧图回退、交通排除。
+
+### 安全屋室内样板（1 室，12×8）
+
+- 新增 `data/interior_style.json`、`scripts/world/interior.gd`：导入 `assets/art/kit/tiles/interior_tileset.png`（512×320、16×10、32 px、160 格）并建立 TileSet 物理层；12×8 房间（南侧双开门、北侧床、桌/椅/沙发/冰箱/储物）。
+- 门外按 E 淡入进入、门内按 E 回到门外安全点；室内相机夹取到房间、小地图显示房间/门/床/玩家点；墙体与家具碰撞；室内暂停室外 AI 与任务计时。
+- 床旁按 E 打开存档面板；`Game.indoor` 作为可选存档字段（`save_version` 仍为 2），读档回室内床边，旧档无字段=室外。
+- 只做 `poi.safehouse_start` 一个样板；商店/医院/仓库/夜店室内、室内 NPC/战斗均未做。
+
+### M04 白盒（`main_04_wb`）
+
+- 新增 6 阶段白盒：修车厂对话 → 7 号仓库 → 2 波×4 人防守（45 s、同屏 ≤6）→ 长按 E 取货（+2 星）→ 逃脱（240 s）→ 回修车厂交货；检查点 s3 到达、s4 进入。
+- 奖励占位 $1,600 + 护甲 60 + 手枪弹药 36；`debug_only=true`、`progression=false`：只在测试/调试入口可见，完成不推进 `main_index`、不解锁 M05；旧 `main_04`（3 步证据链）不变。
+- 冒烟 `m04_whitebox`：可见性、2 波/8 生成/峰值 ≤6、检查点、+2 星、奖励、`main_index` 不变、M05 不解锁。
+
+### 冒烟与本地化
+
+- 冒烟 **64 → 70**、截图 **57 → 70 张/档**；新增 `qa_isolation_paths`、`qa_release_gate_sim`、`vehicle_assets_4`、`indoor_safehouse_sample`、`m04_whitebox`、`m03_delayed_cleanup_stress`；旧 64 项断言未改写。
+- 中英各 **747** 键：`vehicle.tow`、`npc.mo`、`mission.m04.wb.d1/d2`。
+
+### 平台与人工（口径不变）
+
+- Linux 三档原生：**通过**（70/70，`actual == requested`）；1440p M03 live ×10 零告警。
+- Windows 实机、GPU 性能、音频 25 项、人工手测：**BLOCKED**（无环境/需真人），README 写明条件性通过；xdotool/`--qa-input` 均为 scripted，不称人工通过。详见 `docs/qa/v0.1.5/`。
+
+---
+
+## 0.1 v0.1.4 本轮新增（保留）
 
 ### 统一模态栈（LIFO / Esc 只关栈顶）
 
@@ -249,55 +297,64 @@ build/                        # 导出产物（已 gitignore）
 
 ## 6. 测试与验证
 
-工程内置 64 项自动冒烟，在原 55 项基础上新增：统一模态栈 3 项（8 组合 + LIFO + 双 Esc 幂等）、M03 60 s 三波实跑、旧档迁移、被捕停火、夜间状态断言、QA 输入 F1~F7 / F8~F10 两组。
+工程内置 **70 项**自动冒烟，在 v0.1.4 的 64 项基础上新增：QA 隔离路径、正式包门禁模拟、4 车接入（四向/碰撞/回退/交通排除）、安全屋室内样板（进/出/碰撞/小地图/床存档/读档回室内）、M04 白盒（2 波/检查点/奖励/不进主线）、M03 延迟清理压力。
 
 ```bash
-./Godot_v4.7.2-stable_linux.x86_64 --path . --resolution 1280x720 -- --smoke
-# 环境变量 SMOKE_SIZE=1920x1080 可强制窗口尺寸并输出 [RES] requested/actual
-# SMOKE_NIGHT=1 生成夜间对照；SMOKE_FPS=1 只采样帧率；SMOKE_SHOTS=1 只出 UI 截图
-# 日志 build/smoke-v0.1.4.log、build/smoke-1080p.log、build/smoke-1440p.log
-# 截图 build/shots-v0.1.4/<分辨率>/*.png（每档 57 张）
-# 夜间对照 build/night-v0.1.4/1920x1080/00_night_2330.png
-# QA 输入 build/qa-input-v0.1.4/qa-input.log（-- --qa-input）
+# 推荐：wrapper 自带外部 user 目录 + 游戏内 QA 根隔离
+scripts/qa/run-smoke.sh 1280x720
+scripts/qa/run-smoke.sh 1920x1080
+scripts/qa/run-smoke.sh 2560x1440
+scripts/qa/run-qa-input.sh          # 每次写 qa-input/run-N.log
+scripts/qa/sentinel_check.sh        # 4 槽哨兵 + kill -9 + 正常启动
+scripts/qa/m03_stress_10x.sh        # 1440p M03 live ×10
+
+# 直接调用（自建 QA_ROOT）
+BLACKTIDE_QA_ROOT=$PWD/qa_runs/manual SMOKE_SIZE=1920x1080 \
+  ./Godot_v4.7.2-stable_linux.x86_64 --path . -- --smoke
+# SMOKE_NIGHT=1 夜间对照；SMOKE_FPS=1 帧率采样；SMOKE_SHOTS=1 只出 UI 截图
+# 产物：QA_ROOT/{save,settings.json,logs,shots,qa-input}
+# 日志 QA_ROOT/logs/smoke-<tier>.log；截图 QA_ROOT/shots/<tier>/<分辨率>/*.png（每档 70 张）
 ```
 
-结果：**64 / 64 PASS**，三档分辨率均 `actual == requested`：
+结果：**70 / 70 PASS**，三档分辨率均 `actual == requested`：
 
 | 档位 | requested | actual | 结果 |
 | --- | --- | --- | --- |
-| 720p | 1280×720 | 1280×720 | 64/64 PASS |
-| 1080p | 1920×1080 | 1920×1080 | 64/64 PASS |
-| 1440p | 2560×1440 | 2560×1440 | 64/64 PASS |
+| 720p | 1280×720 | 1280×720 | 70/70 PASS |
+| 1080p | 1920×1080 | 1920×1080 | 70/70 PASS |
+| 1440p | 2560×1440 | 2560×1440 | 70/70 PASS |
 
-性能（llvmpipe 软件渲染，100 次 × 0.1 s 采样）：720p 中位 32（30–35）、1080p 中位 19（16–21）、1440p 中位 12（10–13）。本环境无 GPU，以上仅作回归参考，显卡性能结论记为 BLOCKED。
+性能（llvmpipe 软件渲染）：720p 中位约 32、1080p 约 19、1440p 约 12；本环境无 GPU，显卡性能结论记为 BLOCKED。1440p M03 live ×10 见 `docs/qa/v0.1.5/platform-verification.md`。
 
 ---
 
 ## 7. 已知问题与剩余项
 
-1. **车辆贴图仍为单张俯视**：90° 视觉吸附保留；本轮交付的 4 张 P1 车辆图（van/SUV/帮派/拖车）只在 `assets/art/kit/vehicles/`，**未替换、未接入**，斜向行驶仍保持最近 90° 朝向。
-2. **室内 tileset 已交付但未建 TileSet/场景**：160 格、索引、12×8 预览齐全；本轮不做室内场景、碰撞、室内小地图。
-3. **van / SUV / 帮派车仍用旧占位图**；P1 新图待 v0.1.5 接入；拖车仅素材，未加 `tow` 数据/交通/S03。
-4. **M04+ 与 S03+ 未展开**：M04 可接但仍是占位数据；P2 美术（立面/室内/8 向车）按计划不做。
+1. **车辆贴图仍为单张俯视**：4 车已接入 kit 图并 90° 吸附；斜向行驶仍保持最近 90° 朝向，8 向车按计划不做。
+2. **室内只做安全屋 1 室（12×8）**：商店/医院/仓库/夜店室内、室内 NPC/战斗、室内小地图寻路均未做。
+3. **拖车不挂接**：`tow` 可生成/驾驶/存档，`tow_hook` 仅预留坐标；S03 挂接与拖拽物理不做。
+4. **M04 只有白盒**：`main_04_wb` 为调试可见的 6 阶段占位，正式 M04 剧本/演出/数值未做；`main_04`（证据链）仍是占位。
 5. **夜间亮窗**：只在跨越 0.45 阈值时替换南立面窗 cell；POI 招牌占立面下沿大部分高度，亮窗更多出现在普通建筑立面。
 6. **中文字体子集**：新增文案已逐字检查；后续若再加大段文本需重新子集化。
 7. **Web 版**：可导出，但当前 VNC 自带 Chrome 缺 WebGL2，无法在本环境预览。
-8. **平台验证结论**（详见 `docs/qa/v0.1.4/platform-verification.md`）：
-   - Linux：已在本环境实机运行，三档 `actual == requested`，64/64 PASS。
+8. **平台验证结论**（详见 `docs/qa/v0.1.5/platform-verification.md`）：
+   - Linux：本环境 X11 + llvmpipe 三档 `actual == requested`，70/70 PASS。
    - Windows：已导出 `.exe`，但当前沙箱无法运行 Windows 实机，**Windows 启动验证记为 BLOCKED**。
-   - GPU：本环境无 GPU，只有 llvmpipe（720p 中位 32、1080p 19、1440p 12），**显卡帧率与显存结论记为 BLOCKED**。
-   - 音频：本环境音频驱动全部失败并回退 dummy，**真实音频设备下的 25 项听感验证记为 BLOCKED**。
-   - 人工手测：需用户按 `docs/qa/v0.1.4/manual-regression.md` 执行；xdotool 只证明外部事件可达，**不替代人工通过（H-01）**。
-9. **每档截图 57 张**：旧 42 张编号/顺序不变，新增 42~56；历史各版截图未清洗。
+   - GPU：本环境无 GPU，只有 llvmpipe，**显卡帧率与显存结论记为 BLOCKED**。
+   - 音频：本环境 ALSA 全部失败并回退 dummy，**真实音频设备下的 25 项听感验证记为 BLOCKED**。
+   - 人工手测：需用户按 `docs/qa/v0.1.5/manual-regression.md` 执行；xdotool / `--qa-input` 只证明事件可达，**不替代人工通过（H-01）**。
+9. **每档截图 70 张**：旧 57 张编号/顺序不变，新增 57~69；历史各版截图未清洗。
+10. **退出期 ObjectDB 告警**：1440p 退出偶发 `ObjectDB instances leaked / resources still in use`，运行期正常，已在平台证据记录。
 
 ---
 
 ## 8. 版本
 
+- v0.1.5 · 2026-12-18 · 测试三层隔离 + 延迟清理/1440p×10 + 4 车接入 + 安全屋室内 + M04 白盒 + 冒烟 70
 - v0.1.4 · 2026-12-18 · 统一模态栈 + `--qa-input` 10 流程 + M03 60 s 实跑 + 有限美术 P1 + 冒烟 64
 - v0.1.3 · 2026-12-18 · QA-1201/1202/1203 + 三项 P3 + 美术 Phase 2A 收尾 + M03 重做 + 冒烟 55
 - v0.1.2 · 2026-12-18 · V111 遗留修复 + 世界标签 i18n + 美术 Phase 2A + M02 重做 + 冒烟 47
 - v0.1.1 · 2026-12-18 · P0 修复 + 美术 Phase 1 + 内容样板
 - v0.1.0 · 2026-12-18 · 首轮可玩构建
 - 引擎：Godot 4.7.2 stable（`ed1daf0bf`）
-- 分支：`feat/v0.1.4`（不直接提交 main）
+- 分支：`feat/v0.1.5`（不直接提交 main）

@@ -1,5 +1,8 @@
 .godot/
 build/
+qa_runs/
+qa_stress/
+qa_sentinel/
 *.tmp
 *.log
 .DS_Store

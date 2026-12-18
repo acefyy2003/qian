@@ -1,0 +1,33 @@
+{
+	"safehouse_start": {
+		"name_key": "poi.safehouse_start",
+		"poi": "poi.safehouse_start",
+		"width": 12,
+		"height": 8,
+		"tile": 32,
+		"origin": [12000, 12000],
+		"floor": "floor_wood_b",
+		"floor_alt": "floor_carpet_a",
+		"wall_n": "wall_wainscot_n",
+		"wall_s": "wall_wainscot_s",
+		"wall_e": "wall_wainscot_e",
+		"wall_w": "wall_wainscot_w",
+		"corner_nw": "wall_nw",
+		"corner_ne": "wall_ne",
+		"corner_se": "wall_se",
+		"corner_sw": "wall_sw",
+		"door": "door_double",
+		"door_cells": [5, 6],
+		"mat": "decal_mat",
+		"bed": "prop_bed",
+		"bed_cell": [1, 1],
+		"bed_size": [2, 2],
+		"table": [[6, 3], [7, 3]],
+		"chair": [6, 4],
+		"fridge": [10, 1],
+		"sofa": [[9, 3], [10, 3]],
+		"lockers": [4, 1],
+		"shelf": [3, 1],
+		"exit_offset": [0, 96]
+	}
+}

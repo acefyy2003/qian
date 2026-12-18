@@ -136,6 +136,8 @@ func available_for(poi_id: String) -> Array:
 				continue
 		elif str(mission.get("kind", "side")) == "ambient":
 			continue
+		if bool(mission.get("debug_only", false)) and not _debug_allowed():
+			continue
 		out.append(mission)
 	return out
 
@@ -492,16 +494,31 @@ func carjack_prompt() -> String:
 
 func _cleanup_step() -> void:
 	for e in _enemies:
-		if is_instance_valid(e):
-			e.queue_free()
+		_retire_ped(e)
 	_enemies.clear()
 	for pk in _pickups:
 		if is_instance_valid(pk):
-			pk.queue_free()
+			pk.call_deferred("queue_free")
 	_pickups.clear()
 	if is_instance_valid(_mission_owner):
-		_mission_owner.queue_free()
+		_retire_ped(_mission_owner)
 	_mission_owner = null
+
+
+## 延迟清理（QA-1402）：立即退出活跃列表并停止 AI/伤害，物理帧结束后再释放。
+func _retire_ped(ped) -> void:
+	if not is_instance_valid(ped):
+		return
+	var p := ped as Pedestrian
+	if p == null:
+		return
+	p.retiring = true
+	p.hostile = false
+	p.velocity = Vector2.ZERO
+	p.remove_from_group("peds")
+	if p.collision:
+		p.collision.set_deferred("disabled", true)
+	p.call_deferred("queue_free")
 
 
 func _show_tutorial(id: String) -> void:
@@ -618,6 +635,10 @@ func _check_step(delta: float) -> void:
 					if not after.is_empty():
 						_spawn_key_vehicle(str(after.get("key", "mission_old")),
 							str(after.get("id", "sedan2")), target, 0.0)
+					var stars := int(st.get("wanted_on_complete", 0))
+					if stars > 0:
+						Game.set_wanted(stars)
+						Game.say(Loc.t("notify.wanted_up", {"stars": stars}), Cfg.RED, 1)
 					_advance()
 			else:
 				_interact_t = 0.0
@@ -642,6 +663,12 @@ func _smoke_mode() -> bool:
 		or "--qa-input" in OS.get_cmdline_args() or "--qa-input" in OS.get_cmdline_user_args()
 
 
+## debug_only 白盒任务只在测试/调试模式可见；正常模式不列出、不可接取。
+## 用 Qa.test_mode 而不是命令行判定，便于冒烟中临时模拟正常模式。
+func _debug_allowed() -> bool:
+	return Qa.test_mode
+
+
 ## 冒烟专用：快进防守计时；正常游玩不生效。
 func debug_skip_defend() -> void:
 	if not _smoke_mode() or state != "active":
@@ -658,6 +685,43 @@ func debug_skip_defend() -> void:
 	_end_defend()
 
 
+## 冒烟专用：把指定任务的防守步骤直接置于进行中（不依赖载具/到达），供延迟清理压力用例。
+func debug_force_defend(mission_id: String) -> bool:
+	if not _smoke_mode():
+		return false
+	var m: Dictionary = Data.mission_by_id(mission_id).duplicate(true)
+	if m.is_empty():
+		return false
+	var steps: Array = m.get("steps", [])
+	var idx := -1
+	for i in steps.size():
+		if str((steps[i] as Dictionary).get("type", "")) == "defend":
+			idx = i
+			break
+	if idx < 0:
+		return false
+	(steps[idx] as Dictionary)["require_vehicle"] = ""
+	_cleanup_step()
+	active_mission = m
+	state = "active"
+	step_index = idx
+	progress = {"kills": 0, "collected": 0}
+	_time_left = 0.0
+	_step_time_left = 0.0
+	_retry = {}
+	_retry_ready = false
+	Game.mission_state["active"] = mission_id
+	Game.mission_state["step"] = idx
+	_defend_started = true
+	_defend_t = 0.0
+	_wave_idx = 1
+	defend_spawn_count = 0
+	defend_retreat_count = 0
+	defend_wave_log = []
+	_spawn_defend_wave(steps[idx], 0)
+	return true
+
+
 ## s4 防守：到达停稳 → 保存检查点 → 60 s / 3 波 → 结束推进。
 func _check_defend(delta: float, st: Dictionary) -> void:
 	var key := str(st.get("require_vehicle", ""))
@@ -666,13 +730,24 @@ func _check_defend(delta: float, st: Dictionary) -> void:
 		fail_mission("vehicle_destroyed")
 		return
 	if not _defend_started:
-		if player.vehicle == null or not is_instance_valid(dv) or player.vehicle != dv:
-			_stop_t = 0.0
-			return
 		var arrive := float(st.get("arrive_radius", 192.0))
-		if player.global_position.distance_to(dv.global_position) <= arrive \
-				and dv.global_position.distance_to(_step_poi_pos(st)) <= arrive \
-				and absf(dv.speed) < 26.0:
+		var near := false
+		var still := false
+		if key == "":
+			# 无载具防守（M04 白盒）：玩家进入半径并停稳即开始。
+			near = player.global_position.distance_to(_step_poi_pos(st)) <= arrive
+			if player.vehicle == null:
+				still = player.velocity.length() < 26.0
+			else:
+				still = absf(player.vehicle.speed) < 26.0
+		else:
+			if player.vehicle == null or not is_instance_valid(dv) or player.vehicle != dv:
+				_stop_t = 0.0
+				return
+			near = player.global_position.distance_to(dv.global_position) <= arrive \
+				and dv.global_position.distance_to(_step_poi_pos(st)) <= arrive
+			still = absf(dv.speed) < 26.0
+		if near and still:
 			_stop_t += delta
 			if _stop_t >= float(st.get("stop_seconds", 1.0)):
 				_save_checkpoint()
@@ -779,16 +854,14 @@ func _retreat_oldest() -> bool:
 	living.sort_custom(func(a, b): return a.get_instance_id() < b.get_instance_id())
 	var victim = living[0]
 	_enemies.erase(victim)
-	victim.hostile = false
-	victim.queue_free()
+	_retire_ped(victim)
 	defend_retreat_count += 1
 	return true
 
 
 func _end_defend() -> void:
 	for e in _enemies:
-		if is_instance_valid(e):
-			e.queue_free()
+		_retire_ped(e)
 	_enemies.clear()
 
 
@@ -908,7 +981,7 @@ func _complete_mission() -> void:
 	if not completed.has(id):
 		completed.append(id)
 	Game.mission_state["completed"] = completed
-	if str(mission.get("kind", "side")) == "main":
+	if str(mission.get("kind", "side")) == "main" and bool(mission.get("progression", true)):
 		Game.mission_state["main_index"] = int(Game.mission_state.get("main_index", 0)) + 1
 	var cooldown := float(mission.get("cooldown", 0.0))
 	if cooldown > 0.0:

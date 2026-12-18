@@ -5,8 +5,9 @@ var main: Node
 var _fails: Array = []
 var _shot_n := 0
 var _requested := Vector2i.ZERO
+var _log_name := "smoke.log"
 
-const SHOT_DIR := "res://build/shots-v0.1.4"
+const SHOT_BASE := ""
 
 
 func _ready() -> void:
@@ -18,13 +19,16 @@ func _wait(t: float) -> void:
 	await get_tree().create_timer(t, true).timeout
 
 
-func _shot(name: String, base: String = SHOT_DIR) -> void:
+func _shot(name: String, base: String = "") -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	var wsz := DisplayServer.window_get_size()
 	var sub := "%dx%d" % [wsz.x, wsz.y]
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(base + "/" + sub))
-	var path := ProjectSettings.globalize_path("%s/%s/%02d_%s.png" % [base, sub, _shot_n, name])
+	var root := Qa.shots_dir(Qa.tier_name())
+	if base != "":
+		root = base
+	DirAccess.make_dir_recursive_absolute(root.path_join(sub))
+	var path := root.path_join(sub).path_join("%02d_%s.png" % [_shot_n, name])
 	img.save_png(path)
 	_shot_n += 1
 	print("[SHOT] ", path)
@@ -33,8 +37,10 @@ func _shot(name: String, base: String = SHOT_DIR) -> void:
 func _check(cond: bool, label: String) -> void:
 	if cond:
 		print("[PASS] ", label)
+		Qa.append_log(_log_name, "[PASS] " + label)
 	else:
 		print("[FAIL] ", label)
+		Qa.append_log(_log_name, "[FAIL] " + label)
 		_fails.append(label)
 
 
@@ -73,7 +79,9 @@ func run() -> void:
 			" usable=", DisplayServer.screen_get_usable_rect())
 		get_tree().quit()
 		return
-	print("[SMOKE] begin v0.1.4")
+	print("[SMOKE] begin v0.1.5")
+	_log_name = Qa.smoke_log_name()
+	Qa.append_log(_log_name, "[SMOKE] begin v0.1.5 root=%s run_id=%s" % [Qa.root_abs, Qa.run_id])
 	var forced := OS.get_environment("SMOKE_SIZE")
 	if forced != "":
 		var wh := forced.split("x")
@@ -97,6 +105,9 @@ func run() -> void:
 		_requested.x if _requested.x > 0 else actual.x,
 		_requested.y if _requested.y > 0 else actual.y,
 		actual.x, actual.y, DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y])
+	if OS.get_environment("SMOKE_M03_STRESS") == "1":
+		await _run_m03_stress()
+		return
 	if OS.get_environment("SMOKE_FPS") == "1":
 		main._start_new()
 		await _wait(4.0)
@@ -118,7 +129,7 @@ func run() -> void:
 		gn.daynight.hour = 23.5
 		gn.daynight._apply()
 		await _wait(0.8)
-		await _shot("night_2330", "res://build/night-v0.1.4")
+		await _shot("night_2330", Qa.shots_dir("night"))
 		get_tree().quit()
 		return
 	if OS.get_environment("SMOKE_SHOTS") == "1":
@@ -1557,6 +1568,17 @@ func run() -> void:
 		r64 = (await ap.run_flow(id)) and r64
 	_check(r64, "qa_input_m03_flow")
 	ap.queue_free()
+	# QA 输入 F5 会读档重载世界：后续新用例必须重新取当前实例，避免引用已释放对象。
+	await _wait(0.8)
+	game = main.game
+	s = game.player
+	await _wait(0.2)
+
+	await _run_isolation_checks(game, s)
+	await _run_vehicle_checks(game, s)
+	await _run_indoor_checks(game, s)
+	await _run_m04_whitebox_checks(game, s)
+	await _run_m03_cleanup_checks(game, s)
 
 	_finish()
 
@@ -1670,6 +1692,360 @@ func _scan_gd(dir: DirAccess, base: String, out: Array) -> void:
 			out.append(full)
 		name = dir.get_next()
 	dir.list_dir_end()
+
+
+# ------------------------------------------------------------------ 65/66 隔离与门禁
+func _run_isolation_checks(game, s: Player) -> void:
+	var iso_ok: bool = Qa.test_mode and Qa.root_abs != "" \
+		and DirAccess.dir_exists_absolute(Qa.root_abs) \
+		and Game.save_path(3).begins_with(Qa.root_abs) \
+		and Game.save_path(3).get_file() == "qa_save_3.json" \
+		and Cfg.settings_path.begins_with(Qa.root_abs) \
+		and Qa.shots_dir().begins_with(Qa.root_abs) \
+		and Qa.logs_dir().begins_with(Qa.root_abs) \
+		and Game.save_path(3) != "user://save_3.json" \
+		and not DirAccess.dir_exists_absolute("res://build/shots-v0.1.5")
+	Game.save_game(3)
+	var written := FileAccess.get_file_as_string(Game.save_path(3))
+	Game.delete_save(3)
+	var del_ok: bool = written.length() > 0 and not FileAccess.file_exists(Game.save_path(3))
+	await _shot("qa_root_tree")
+	_check(iso_ok and del_ok, "qa_isolation_paths")
+
+	var gate_ok: bool = Qa.gate_exit_code(["--smoke"], true, false) == 2 \
+		and Qa.gate_exit_code(["--qa-input"], true, false) == 2 \
+		and Qa.gate_exit_code(["--smoke"], true, true) == 0 \
+		and Qa.gate_exit_code(["--smoke"], false, false) == 0 \
+		and Qa.gate_exit_code([], true, false) == 0 \
+		and Qa.test_mode
+	await _shot("release_gate")
+	_check(gate_ok, "qa_release_gate_sim")
+
+
+# ------------------------------------------------------------------ 67 4 车接入
+func _run_vehicle_checks(game, s: Player) -> void:
+	var vok := true
+	var base: Vector2 = game.city.nearest_road_point(s.global_position) + Vector2(0, 220)
+	for vid in ["van", "suv", "gang", "tow"]:
+		var spec: Dictionary = Data.vehicle(vid)
+		vok = vok and str(spec.get("sprite", "")).contains("/kit/vehicles/")
+		vok = vok and int(spec.get("sprite_rotation_deg", 0)) == -90
+		var sz: Array = spec.get("collision_size", [])
+		vok = vok and sz.size() == 2 and int(sz[0]) == 22
+		var cars: Array = []
+		for k in 4:
+			cars.append(game.spawner.spawn_vehicle(vid,
+				base + Vector2(-180 + k * 120, 0), float(k) * PI * 0.5))
+		await _wait(0.3)
+		for v in cars:
+			var car := v as Vehicle
+			var q := car.visual_angle() / (PI * 0.5)
+			vok = vok and absf(q - roundf(q)) < 0.02
+			vok = vok and car.sprite.texture != null
+			vok = vok and car.get_exit_position().distance_to(car.global_position) > 18.0
+		await _shot("%s_rotations" % vid)
+		for v in cars:
+			if is_instance_valid(v):
+				v.queue_free()
+		await _wait(0.15)
+	# 旧图回退：新图缺失 → legacy 可用；两者都缺失 → 空且只记录一次
+	var fb: Texture2D = Vehicle.resolve_texture_for(
+		{"sprite": "res://missing_new.png", "legacy_sprite": "res://assets/art/car_van.png"}, "van")
+	var fb_none: Texture2D = Vehicle.resolve_texture_for(
+		{"sprite": "res://missing_new.png", "legacy_sprite": "res://missing_old.png"}, "van")
+	vok = vok and fb != null and fb_none == null
+	# 交通：gang/tow 不进普通交通
+	var gang_traffic := false
+	var tow_traffic := false
+	for i in 240:
+		var t: String = game.spawner._pick_traffic_type()
+		if t == "gang":
+			gang_traffic = true
+		elif t == "tow":
+			tow_traffic = true
+	vok = vok and not gang_traffic and not tow_traffic
+	var wall_car: Vehicle = game.spawner.spawn_vehicle("van", base + Vector2(0, 160), 0.0)
+	await _wait(0.2)
+	await _shot("vehicle_collision")
+	if is_instance_valid(wall_car):
+		wall_car.queue_free()
+	await _wait(0.15)
+	print("[VEHICLES] ok=%s gang_traffic=%s tow_traffic=%s fallback=%s" % [
+		str(vok), str(gang_traffic), str(tow_traffic), str(fb != null)])
+	_check(vok, "vehicle_assets_4")
+
+
+# ------------------------------------------------------------------ 68 安全屋室内样板
+func _run_indoor_checks(game, s: Player) -> void:
+	if game.missions.has_active():
+		game.missions.abandon()
+		await _wait(0.3)
+	Game.set_wanted(0)
+	Game.start_protection(900.0)
+	Game.health = 100.0
+	var t_before := Game.time_of_day
+	var mi_before := int(Game.mission_state.get("main_index", 0))
+	s.global_position = game.city.poi_pos("poi.safehouse_start") + Vector2(0, 70)
+	await _wait(0.5)
+	Input.action_press("interact")
+	await _wait(0.12)
+	Input.action_release("interact")
+	await _wait(0.8)
+	var entered: bool = str(Game.indoor.get("id", "")) == "safehouse_start"
+	await _shot("indoor_enter")
+	var camera_ok: bool = game.player.camera.limit_left > 10000 and not game.spawner.is_processing()
+	var map_ok: bool = game.hud.indoor_rect.size.x > 0.0
+	var r: Rect2 = game.interior.room_rect
+	s.global_position = Vector2(r.position.x + 44.0, r.position.y + 120.0)
+	await _wait(0.25)
+	Input.action_press("move_left")
+	await _wait(0.7)
+	Input.action_release("move_left")
+	await _wait(0.2)
+	var wall_ok: bool = s.global_position.x >= r.position.x + 10.0
+	s.global_position = game.interior.bed_pos + Vector2(0, 40)
+	await _wait(0.3)
+	Input.action_press("interact")
+	await _wait(0.12)
+	Input.action_release("interact")
+	await _wait(0.5)
+	var bed_ok: bool = game.pause_menu.visible and game.pause_menu.slots.visible
+	var saved := Game.save_game(1)
+	var ind_saved := false
+	if saved:
+		var d: Dictionary = Game._read_json(Game.save_path(1))
+		var payload: Dictionary = d.get("payload", {})
+		ind_saved = payload.has("indoor")
+	game.pause_menu.slots.visible = false
+	game.pause_menu._slots_dim.visible = false
+	game.pause_menu.panel.visible = true
+	game._resume()
+	await _wait(0.3)
+	await _shot("indoor_room")
+	Game.indoor = {}
+	Game.load_game(1)
+	var load_indoor: bool = str(Game.indoor.get("id", "")) == "safehouse_start"
+	game._apply_pending_indoor()
+	await _wait(0.3)
+	var bed_restore: bool = s.global_position.distance_to(game.interior.bed_pos) < 120.0
+	s.global_position = game.interior.door_pos + Vector2(0, -28)
+	await _wait(0.3)
+	Input.action_press("interact")
+	await _wait(0.12)
+	Input.action_release("interact")
+	await _wait(0.8)
+	var out_ok: bool = Game.indoor.is_empty() and game.player.camera.limit_left == 0 \
+		and game.spawner.is_processing() and get_tree().get_nodes_in_group("player").size() == 1
+	var state_ok: bool = absf(Game.time_of_day - t_before) < 1.0 \
+		and int(Game.mission_state.get("main_index", 0)) == mi_before
+	await _shot("indoor_exit")
+	print("[INDOOR] in=%s cam=%s map=%s wall=%s bed=%s saved=%s load=%s out=%s state=%s" % [
+		str(entered), str(camera_ok), str(map_ok), str(wall_ok), str(bed_ok),
+		str(ind_saved), str(load_indoor), str(out_ok), str(state_ok)])
+	_check(entered and camera_ok and map_ok and wall_ok and bed_ok and ind_saved \
+		and load_indoor and bed_restore and out_ok and state_ok, "indoor_safehouse_sample")
+
+
+# ------------------------------------------------------------------ 69 M04 白盒
+func _run_m04_whitebox_checks(game, s: Player) -> void:
+	if game.missions.has_active():
+		game.missions.abandon()
+		await _wait(0.3)
+	Game.mission_state["main_index"] = 3
+	Game.mission_state["completed"] = ["main_01", "main_02", "main_03"]
+	Game.set_wanted(0)
+	Game.start_protection(900.0)
+	Game.health = 100.0
+	Game.money = 5000
+	Game.armor = 0.0
+	var avail_debug := false
+	for m in game.missions.available_for("poi.garage"):
+		if str((m as Dictionary).get("id", "")) == "main_04_wb":
+			avail_debug = true
+	Qa.test_mode = false
+	var hidden_normal := true
+	for m in game.missions.available_for("poi.garage"):
+		if str((m as Dictionary).get("id", "")) == "main_04_wb":
+			hidden_normal = false
+	Qa.test_mode = true
+	var m4 := Data.mission_by_id("main_04_wb")
+	game.missions.begin(m4, 0)
+	await _wait(0.5)
+	for i in 4:
+		if not game.hud.dialog_panel.visible:
+			break
+		game.hud.advance_dialog()
+		await _wait(0.2)
+	s.global_position = game.city.poi_pos("poi.warehouse")
+	await _wait(0.6)
+	await _shot("m04_whitebox_start")
+	for i in 25:
+		if game.missions._defend_started:
+			break
+		await _wait(0.1)
+	var peak: int = game.missions._defend_alive()
+	game.missions._defend_t = 19.7
+	await _wait(0.4)
+	peak = maxi(peak, game.missions._defend_alive())
+	await _shot("m04_whitebox_waves")
+	game.missions._defend_t = 44.9
+	var guard := 0
+	while game.missions.step_index == 2 and guard < 80:
+		guard += 1
+		peak = maxi(peak, game.missions._defend_alive())
+		await _wait(0.1)
+	var waves: int = game.missions.defend_wave_log.size()
+	var spawn: int = game.missions.defend_spawn_count
+	var cp_step := int(Game.mission_state.get("checkpoint", {}).get("step", -1))
+	var cp_ok := cp_step >= 2
+	var money0 := Game.money
+	s.global_position = game.city.poi_pos("poi.warehouse") + Vector2(0, 30)
+	await _wait(0.3)
+	Input.action_press("interact")
+	await _wait(1.9)
+	Input.action_release("interact")
+	await _wait(0.4)
+	var stars_ok := Game.wanted == 2
+	Game.set_wanted(0)
+	await _wait(0.5)
+	s.global_position = game.city.poi_pos("poi.garage")
+	for i in 50:
+		if not game.missions.has_active():
+			break
+		await _wait(0.1)
+	await _wait(0.6)
+	if game.hud.dialog_panel.visible:
+		game.hud.hide_dialog()
+	if game.hud.result_panel.visible:
+		game.hud.close_result()
+	var money_ok := Game.money == money0 + 1600
+	var armor_ok := absf(Game.armor - 60.0) < 0.5
+	var comp: Array = Game.mission_state.get("completed", [])
+	var done_ok := comp.has("main_04_wb") and int(Game.mission_state.get("main_index", 0)) == 3
+	var m05_locked := true
+	for m in game.missions.available_for("poi.cafe"):
+		if int((m as Dictionary).get("order", -1)) == 4:
+			m05_locked = false
+	print("[M04-WB] debug=%s hidden=%s steps=%d waves=%d spawn=%d peak=%d cp=%s stars=%s money=%s armor=%s done=%s m05=%s" % [
+		str(avail_debug), str(hidden_normal), game.missions.step_index, waves, spawn, peak,
+		str(cp_ok), str(stars_ok), str(money_ok), str(armor_ok), str(done_ok), str(m05_locked)])
+	_check(avail_debug and hidden_normal and waves == 2 and spawn == 8 and peak <= 6 and cp_ok \
+		and stars_ok and money_ok and armor_ok and done_ok and m05_locked, "m04_whitebox")
+
+
+# ------------------------------------------------------------------ 70 延迟清理压力
+func _run_m03_cleanup_checks(game, s: Player) -> void:
+	if game.missions.has_active():
+		game.missions.abandon()
+		await _wait(0.3)
+	Game.start_protection(900.0)
+	Game.health = 100.0
+	Game.mission_state["main_index"] = 2
+	Game.mission_state["completed"] = ["main_01", "main_02"]
+	var forced: bool = game.missions.debug_force_defend("main_03")
+	await _wait(0.4)
+	var peak: int = game.missions._defend_alive()
+	game.missions._defend_t = 19.7
+	await _wait(0.4)
+	peak = maxi(peak, game.missions._defend_alive())
+	game.missions._defend_t = 39.7
+	await _wait(0.4)
+	peak = maxi(peak, game.missions._defend_alive())
+	await _shot("m03_cleanup_stress")
+	game.missions._defend_t = 59.7
+	var guard := 0
+	while game.missions.step_index == 3 and guard < 40:
+		guard += 1
+		peak = maxi(peak, game.missions._defend_alive())
+		await _wait(0.1)
+	var waves: int = game.missions.defend_wave_log.size()
+	var spawn: int = game.missions.defend_spawn_count
+	var retreat: int = game.missions.defend_retreat_count
+	var ok: bool = forced and waves == 3 and spawn == 9 and peak <= 6 and retreat <= 3 \
+		and game.missions.step_index >= 4
+	print("[M03-CLEANUP] forced=%s waves=%d spawn=%d peak=%d retreat=%d step=%d ok=%s" % [
+		str(forced), waves, spawn, peak, retreat, game.missions.step_index, str(ok)])
+	_check(ok, "m03_delayed_cleanup_stress")
+
+
+# ------------------------------------------------------------------ 1440p 压测入口
+
+func _run_m03_stress() -> void:
+	main._start_new()
+	await _wait(4.0)
+	var g = main.game
+	var s: Player = g.player
+	Game.mission_state["completed"] = ["main_01", "main_02"]
+	Game.mission_state["main_index"] = 2
+	Game.money = 10000
+	Game.armor = 0.0
+	Game.set_wanted(0)
+	Game.protection_t = 9999.0
+	Game.health = 100.0
+	g.missions.begin(Data.mission_by_id("main_03"), 0)
+	await _wait(0.5)
+	var guard := 0
+	while g.missions.has_active() and g.missions.step_index < 3 and guard < 40:
+		guard += 1
+		var steps: Array = g.missions.active_mission.get("steps", [])
+		if g.missions.step_index >= steps.size():
+			break
+		var st: Dictionary = steps[g.missions.step_index]
+		match str(st.get("type", "")):
+			"dialogue":
+				for i in 10:
+					if g.hud.dialog_panel.visible:
+						g.hud.advance_dialog()
+						await _wait(0.15)
+					else:
+						break
+			"goto":
+				s.global_position = g.missions.current_target_pos() + Vector2(0, 20)
+			"carjack":
+				var cl: Vehicle = g.missions._vehicle_map.get("target", null)
+				if is_instance_valid(cl):
+					s.global_position = cl.global_position + Vector2(0, 40)
+					cl.request_enter(s)
+		await _wait(0.3)
+	var dl: Vehicle = g.missions._vehicle_map.get("target", null)
+	if is_instance_valid(dl):
+		if s.vehicle != dl:
+			s.global_position = dl.global_position + Vector2(0, 40)
+			dl.request_enter(s)
+			await _wait(0.3)
+		dl.global_position = g.city.poi_pos("poi.warehouse") + Vector2(0, 40)
+		dl.speed = 0.0
+	await _wait(0.2)
+	for i in 30:
+		if g.missions._defend_started:
+			break
+		await _wait(0.1)
+	var peak := 0
+	var guard2 := 0
+	while g.missions.has_active() and g.missions.step_index == 3 and guard2 < 900:
+		guard2 += 1
+		Game.protection_t = 9999.0
+		if is_instance_valid(dl):
+			dl.health = dl.max_health
+		var alive := 0
+		for e in g.missions._enemies:
+			if is_instance_valid(e) and not (e as Pedestrian).dead and not (e as Pedestrian).retiring:
+				alive += 1
+		peak = maxi(peak, alive)
+		await _wait(0.15)
+	var waves: int = g.missions.defend_wave_log.size()
+	var spawn: int = g.missions.defend_spawn_count
+	var retreat: int = g.missions.defend_retreat_count
+	var cp_ok := int(Game.mission_state.get("checkpoint", {}).get("step", -1)) == 3
+	var ok: bool = waves == 3 and spawn == 9 and peak <= 6 and retreat <= 3 and cp_ok \
+		and g.missions.step_index >= 4
+	print("[M03-STRESS] waves=%d spawn=%d peak=%d retreat=%d cp=%s step=%d result=%s" % [
+		waves, spawn, peak, retreat, str(cp_ok), g.missions.step_index,
+		"PASS" if ok else "FAIL"])
+	Qa.append_log(_log_name, "[M03-STRESS] waves=%d spawn=%d peak=%d retreat=%d" % [
+		waves, spawn, peak, retreat])
+	await _wait(0.2)
+	get_tree().quit(0 if ok else 1)
 
 
 func _finish() -> void:

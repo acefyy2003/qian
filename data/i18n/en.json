@@ -741,5 +741,9 @@
 	"notify.m03_alarm": "The owner runs with the Red Serpents. Wanted +2.",
 	"mission.failed.left_area": "You left the defense area",
 	"notify.m03_defend_start": "Defense started — hold for 60 seconds",
-	"notify.m03_delivered": "Car delivered"
+	"notify.m03_delivered": "Car delivered",
+	"vehicle.tow": "Tow Truck",
+	"npc.mo": "Old Mo",
+	"mission.m04.wb.d1": "Old Mo: The Red Serpents hit our shipment. It's at Warehouse 7.",
+	"mission.m04.wb.d2": "Kyle: I'll get it back."
 }

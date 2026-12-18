@@ -40,6 +40,8 @@ var _smoke_t := 0.0
 var _hit_cd := {}
 var _stuck_t := 0.0
 var _snap_dir := 0
+## 贴图回退日志去重（同一车型只记一次）。
+static var _fallback_logged := {}
 
 
 func _ready() -> void:
@@ -58,7 +60,7 @@ func _ready() -> void:
 	visual_root.rotation = float(_snap_dir) * PI * 0.5
 
 	sprite = Sprite2D.new()
-	sprite.texture = load(str(spec.get("sprite", "res://assets/art/car_sedan.png")))
+	sprite.texture = resolve_texture_for(spec, type_id)
 	sprite.rotation = deg_to_rad(float(spec.get("sprite_rotation_deg", 0)))
 	sprite.z_index = 1
 	visual_root.add_child(sprite)
@@ -102,6 +104,31 @@ func _ready() -> void:
 	var car_len: float = float(sz[1])
 	head_l = _make_light(glow_tex, Vector2(-10, -car_len * 0.42))
 	head_r = _make_light(glow_tex, Vector2(10, -car_len * 0.42))
+
+
+## 新图 → legacy 旧图 → 空；回退/缺失同一车型只记录一次，不崩溃。
+static func resolve_texture_for(spec_dict: Dictionary, id: String) -> Texture2D:
+	var tex := _load_tex(str(spec_dict.get("sprite", "")))
+	if tex != null:
+		return tex
+	var legacy := str(spec_dict.get("legacy_sprite", ""))
+	if legacy != "":
+		tex = _load_tex(legacy)
+		if tex != null:
+			if not _fallback_logged.has(id):
+				_fallback_logged[id] = true
+				print("[VEHICLE] fallback id=%s sprite=%s" % [id, legacy])
+			return tex
+	if not _fallback_logged.has("missing:" + id):
+		_fallback_logged["missing:" + id] = true
+		push_warning("车辆贴图缺失: " + id)
+	return null
+
+
+static func _load_tex(path: String) -> Texture2D:
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
 
 
 func _make_light(tex: Texture2D, pos: Vector2) -> Sprite2D:

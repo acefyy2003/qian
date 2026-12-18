@@ -1,5 +1,31 @@
 # 变更记录 / CHANGELOG
 
+## v0.1.5 — 2026-12-18
+
+### 新增
+
+- **测试三层隔离（QA-1401）**：新增 `Qa` 自动加载（`scripts/core/qa.gd`），每次测试运行生成 `QA_ROOT=user://qa_runs/<run_id>/`（可用 `BLACKTIDE_QA_ROOT` 覆盖），含 `save/logs/shots/qa-input/settings.json`；测试存档改为 `qa_save_0..3.json`，`save_path/has_save/save_info/delete_save/save_game/load_game` 全部走同一分支；测试设置写 `QA_ROOT/settings.json`；日志/截图不再写 `res://build`。
+- **正式包门禁**：release 构建检测到 `--smoke`/`--qa-input` 时打印 `test mode disabled in release`、退出码 2、零写入、不进入世界；新增 `Linux QA` 导出预设（`qa` feature）。
+- **哨兵与崩溃验收**：`scripts/qa/sentinel_check.sh` 预置 `save_0..3`、`save_2.json.bak`、`settings.json`、`sentinel.txt`，依次跑 `--smoke`×2、`--qa-input`×2、`kill -9`×1、正常启动×1，比对 SHA256/size/mtime。
+- **延迟清理（QA-1402）**：撤退/结束防守改为 `retiring` 标记 + 退出活跃列表 + `set_deferred` 碰撞 + `call_deferred` 释放；`Pedestrian.retiring` 不再 AI/受伤/可抢。
+- **1440p M03 压测**：`scripts/qa/m03_stress_10x.sh` 与 `SMOKE_M03_STRESS=1` 入口，完整 60 s 三波 ×10，断言零 `area_set_shape_disabled`、3 波/9 生成/峰值 ≤6/retreat ≤3。
+- **4 车接入**：van/SUV/帮派换 kit 新图（`sprite_rotation_deg=-90`、`collision_size[22,*]`、旧图 `legacy_sprite` 回退）；新增拖车 `tow` 数据/贴图/碰撞/存档（不挂接、不进交通、`tow_hook` 预留）；gang/tow 不参与普通交通。
+- **安全屋室内样板**：`data/interior_style.json` + `scripts/world/interior.gd`，导入 512×320/16×10 interior tileset，12×8 房间（南门、北床、桌/椅/沙发/冰箱/储物），墙体家具碰撞、相机夹取、室内小地图、床存档、`Game.indoor` 可选存档字段、读档回室内。
+- **M04 白盒**：`main_04_wb`（6 阶段：对话→仓库→2 波防守→取货 +2 星→逃脱→交货；2 检查点；奖励占位 $1,600/护甲 60/手枪 36；`debug_only`、`progression=false`，不推进 `main_index`、不解锁 M05、正常模式不可见）。
+- **i18n 743→747**：`vehicle.tow`、`npc.mo`、`mission.m04.wb.d1/d2`。
+- **冒烟 64→70**、截图 57→70/档：新增 `qa_isolation_paths`、`qa_release_gate_sim`、`vehicle_assets_4`、`indoor_safehouse_sample`、`m04_whitebox`、`m03_delayed_cleanup_stress`。
+
+### 修复
+
+- 测试模式不再覆盖/损坏用户存档与设置；两次 `--qa-input` 日志分 `run-1.log/run-2.log`。
+- 1440p 第 3 波附近 `area_set_shape_disabled`：改为延迟清理，不再在物理 flush 中移除敌人碰撞。
+- 文档口径：M03 撤退数写 `retreat ≤ 3`（不固定 3）。
+
+### 验证
+
+- Linux 三档 70/70（详见 `docs/qa/v0.1.5/`）；1440p M03 live ×10；哨兵/`kill -9` 对比。
+- Windows 实机、GPU 性能、音频 25 项、人工手测：**BLOCKED**（无环境/需真人），README 写明条件性通过。
+
 ## v0.1.4 — 2026-12-18
 
 ### 新增

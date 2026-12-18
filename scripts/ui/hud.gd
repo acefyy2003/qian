@@ -71,6 +71,10 @@ var star_empty_tex: Texture2D = preload("res://assets/art/kit/ui/ui_star_empty.p
 var cross_tex: Texture2D = preload("res://assets/art/kit/ui/ui_crosshair.png")
 var minimap_frame_tex: Texture2D = preload("res://assets/art/kit/ui/ui_minimap_frame.png")
 var minimap_tex: Texture2D
+## 室内小地图（v0.1.5）：房间矩形 / 门 / 床；室外时 rect 为空。
+var indoor_rect := Rect2()
+var indoor_door := Vector2.ZERO
+var indoor_bed := Vector2.ZERO
 
 
 func setup(p: Player, c: CityData, m: MissionManager) -> void:
@@ -390,6 +394,9 @@ func _draw_minimap(vp: Vector2) -> void:
 	if minimap_frame_tex:
 		painter.draw_texture_rect(minimap_frame_tex, frame.grow(8), false, Color(0.8, 0.85, 0.95, 0.9))
 	painter.draw_rect(frame, Color(0.1, 0.12, 0.15, 1.0))
+	if not Game.indoor.is_empty() and indoor_rect.size.x > 0.0:
+		_draw_indoor_minimap(frame, pos, size)
+		return
 	if minimap_tex:
 		var view_world := 2100.0
 		var tex_per_world := 1.0 / WORLD_PER_TEX
@@ -424,6 +431,39 @@ func _draw_minimap(vp: Vector2) -> void:
 	painter.draw_rect(frame, Color(0.55, 0.6, 0.68, 0.9), false, 2.0)
 	painter.draw_string(Cfg.font_bold, frame.position + Vector2(size * 0.5 - 8, 22), "N",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.9, 0.9, 0.9, 0.7))
+
+
+func _draw_indoor_minimap(frame: Rect2, pos: Vector2, size: float) -> void:
+	var r := indoor_rect.grow(36.0)
+	var sc := minf((size - 26.0) / maxf(1.0, r.size.x), (size - 26.0) / maxf(1.0, r.size.y))
+	var origin := pos + Vector2(size, size) * 0.5 - r.size * sc * 0.5
+	painter.draw_rect(Rect2(origin, r.size * sc), Color(0.19, 0.16, 0.13))
+	painter.draw_rect(Rect2(origin, r.size * sc), Color(0.68, 0.62, 0.5), false, 3.0)
+	var door_rel := (indoor_door - r.position) * sc
+	painter.draw_rect(Rect2(origin + door_rel - Vector2(9, 5), Vector2(18, 10)), Color(0.4, 0.85, 0.7))
+	var bed_rel := (indoor_bed - r.position) * sc
+	painter.draw_rect(Rect2(origin + bed_rel - Vector2(8, 8), Vector2(16, 16)), Color(0.55, 0.7, 0.95))
+	var prel := (player.global_position - r.position) * sc
+	painter.draw_circle(origin + prel, 6.0, Color(0.4, 0.9, 0.95))
+	painter.draw_rect(frame, Color(0.55, 0.6, 0.68, 0.9), false, 2.0)
+
+
+func _draw_indoor_full_map(vp: Vector2) -> void:
+	var size := minf(vp.x, vp.y) - 260.0
+	var r := indoor_rect.grow(40.0)
+	var sc := minf(size / maxf(1.0, r.size.x), size / maxf(1.0, r.size.y))
+	var origin := vp * 0.5 - r.size * sc * 0.5
+	var room := Rect2(origin, r.size * sc)
+	painter.draw_rect(room, Color(0.19, 0.16, 0.13))
+	painter.draw_rect(room, Color(0.7, 0.64, 0.52), false, 4.0)
+	var door_rel := (indoor_door - r.position) * sc
+	painter.draw_rect(Rect2(origin + door_rel - Vector2(24, 10), Vector2(48, 20)), Color(0.4, 0.85, 0.7))
+	var bed_rel := (indoor_bed - r.position) * sc
+	painter.draw_rect(Rect2(origin + bed_rel - Vector2(20, 20), Vector2(40, 40)), Color(0.55, 0.7, 0.95))
+	var prel := (player.global_position - r.position) * sc
+	painter.draw_circle(origin + prel, 10.0, Color(0.4, 0.95, 1.0))
+	painter.draw_string(Cfg.font_bold, Vector2(0, vp.y - 70), Loc.t("poi.safehouse_start"),
+		HORIZONTAL_ALIGNMENT_CENTER, vp.x, 26, Cfg.ACCENT)
 
 
 func _draw_weapon(vp: Vector2) -> void:
@@ -539,6 +579,9 @@ func _draw_tutorial(vp: Vector2) -> void:
 
 func _draw_full_map(vp: Vector2) -> void:
 	painter.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.03, 0.04, 0.88))
+	if not Game.indoor.is_empty() and indoor_rect.size.x > 0.0:
+		_draw_indoor_full_map(vp)
+		return
 	var size := minf(vp.x, vp.y) - 120.0
 	var origin := Vector2((vp.x - size) * 0.5, (vp.y - size) * 0.5 + 20)
 	var r := Rect2(origin, Vector2(size, size))
@@ -618,6 +661,14 @@ func _process(delta: float) -> void:
 func _update_prompt() -> void:
 	_prompt = ""
 	if is_ui_open() or player == null or player.dead or player.vehicle != null:
+		return
+	if not Game.indoor.is_empty():
+		if indoor_rect.size.x <= 0.0:
+			return
+		if player.global_position.distance_to(indoor_bed) <= 72.0:
+			_prompt = "[E] " + Loc.t("menu.save")
+		elif player.global_position.distance_to(indoor_door) <= 96.0:
+			_prompt = "[E] " + Loc.t("menu.quit")
 		return
 	if _rob_state.get("active", false):
 		return

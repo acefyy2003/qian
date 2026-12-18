@@ -1,7 +1,7 @@
 extends Node
 ## 全局配置：设置项持久化、UI 主题、输入映射。
 
-const SETTINGS_PATH := "user://settings.json"
+var settings_path := "user://settings.json"
 const FONT_REGULAR := "res://assets/fonts/NotoSansSC-Regular.otf"
 const FONT_BOLD := "res://assets/fonts/NotoSansSC-Bold.otf"
 
@@ -32,6 +32,7 @@ var ui_theme: Theme
 
 
 func _ready() -> void:
+	settings_path = Qa.settings_path()
 	_load_settings()
 	font_regular = load(FONT_REGULAR)
 	font_bold = load(FONT_BOLD)
@@ -43,9 +44,9 @@ func _ready() -> void:
 
 
 func _load_settings() -> void:
-	if not FileAccess.file_exists(SETTINGS_PATH):
+	if not FileAccess.file_exists(settings_path):
 		return
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+	var f := FileAccess.open(settings_path, FileAccess.READ)
 	if f == null:
 		return
 	var parsed = JSON.parse_string(f.get_as_text())
@@ -57,7 +58,8 @@ func _load_settings() -> void:
 
 
 func save_settings() -> void:
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(settings_path.get_base_dir()))
+	var f := FileAccess.open(settings_path, FileAccess.WRITE)
 	if f == null:
 		return
 	f.store_string(JSON.stringify(settings, "\t"))

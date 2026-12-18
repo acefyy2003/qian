@@ -16,6 +16,7 @@ var effects: Effects
 var actors: Node2D
 var marker: MissionMarker
 var pause_menu: PauseMenu
+var interior: Interior
 var poi_markers: Array = []
 var _dead := false
 var _death_t := 0.0
@@ -91,6 +92,7 @@ func _ready() -> void:
 	hud.set_objective(missions.current_objective())
 
 	_build_poi_markers(world)
+	_build_interior(world)
 
 	daynight = DayNight.new()
 	daynight.name = "DayNight"
@@ -136,6 +138,89 @@ func _ready() -> void:
 		get_tree().create_timer(0.55).timeout.connect(missions.emit_revision_notice)
 	if Game.protection_t <= 0.0:
 		Game.start_protection(float(Data.crime_val("protection", "after_load", 3.0)))
+	_apply_pending_indoor()
+
+
+func _build_interior(world: Node2D) -> void:
+	var st: Dictionary = Data.interior_style.get("safehouse_start", {})
+	if st.is_empty():
+		return
+	interior = Interior.new()
+	interior.name = "Interior"
+	world.add_child(interior)
+	interior.setup(st)
+
+
+## 读档回室内：把玩家放到床边，进入相机/小地图/暂停 AI 的室内模式。
+func _apply_pending_indoor() -> void:
+	if Game.indoor.is_empty() or interior == null:
+		return
+	if str(Game.indoor.get("id", "")) != "safehouse_start":
+		return
+	player.global_position = interior.bed_pos + Vector2(0, 44)
+	player.velocity = Vector2.ZERO
+	Game.player_pos = player.global_position
+	_set_indoor_mode(true)
+	if player.camera:
+		player.camera.reset_smoothing()
+
+
+func _enter_safehouse() -> void:
+	if interior == null or not Game.indoor.is_empty():
+		return
+	hud.flash_fade(0.5)
+	await get_tree().create_timer(0.18).timeout
+	player.global_position = interior.spawn_pos
+	player.velocity = Vector2.ZERO
+	Game.indoor = {"id": "safehouse_start", "x": interior.spawn_pos.x, "y": interior.spawn_pos.y}
+	Game.player_pos = player.global_position
+	_set_indoor_mode(true)
+	if player.camera:
+		player.camera.reset_smoothing()
+	Audio.sfx("ui_click", -8.0, 1.2)
+
+
+func _exit_safehouse() -> void:
+	if Game.indoor.is_empty():
+		return
+	hud.flash_fade(0.5)
+	await get_tree().create_timer(0.18).timeout
+	Game.indoor = {}
+	_set_indoor_mode(false)
+	var base := city.poi_pos("poi.safehouse_start")
+	player.global_position = base + Vector2(0, 72)
+	player.velocity = Vector2.ZERO
+	Game.player_pos = player.global_position
+	if player.camera:
+		player.camera.reset_smoothing()
+
+
+## 室内模式：暂停室外 AI/任务，相机夹取到房间，小地图切到房间。
+func _set_indoor_mode(on: bool) -> void:
+	if spawner:
+		spawner.set_process(not on)
+	if missions:
+		missions.set_process(not on)
+	if player and player.camera:
+		if on and interior:
+			var r: Rect2 = interior.room_rect
+			player.camera.limit_left = int(r.position.x) - 96
+			player.camera.limit_top = int(r.position.y) - 96
+			player.camera.limit_right = int(r.end.x) + 96
+			player.camera.limit_bottom = int(r.end.y) + 96
+		else:
+			player.camera.limit_left = 0
+			player.camera.limit_top = 0
+			player.camera.limit_right = 240 * 32
+			player.camera.limit_bottom = 240 * 32
+	if hud:
+		if on and interior:
+			hud.indoor_rect = interior.room_rect
+			hud.indoor_door = interior.door_pos
+			hud.indoor_bed = interior.bed_pos
+		else:
+			hud.indoor_rect = Rect2()
+
 
 
 func _restore_vehicle() -> void:
@@ -401,6 +486,14 @@ func _on_interact() -> void:
 		return
 	if _rob_target != null:
 		return
+	if not Game.indoor.is_empty():
+		if player.vehicle != null or interior == null:
+			return
+		if player.global_position.distance_to(interior.bed_pos) <= 72.0:
+			_open_bed_save()
+		elif player.global_position.distance_to(interior.door_pos) <= 96.0:
+			_exit_safehouse()
+		return
 	var best := ""
 	var best_d := 140.0
 	for pid in city.pois.keys():
@@ -410,6 +503,9 @@ func _on_interact() -> void:
 			best_d = d
 			best = pid
 	if best == "":
+		return
+	if best == "poi.safehouse_start" and not missions.has_active():
+		_enter_safehouse()
 		return
 	var poi: Dictionary = city.pois[best]
 	var available := missions.available_for(best)
@@ -424,6 +520,11 @@ func _on_interact() -> void:
 		hud.open_shop(best)
 		return
 	Game.say(Loc.t("poi.flavor." + str(poi.get("type", "shop"))), Cfg.TEXT_DIM)
+
+
+func _open_bed_save() -> void:
+	pause_menu.open()
+	pause_menu.open_slots("save")
 
 
 # ------------------------------------------------------------------ 死亡 / 复活

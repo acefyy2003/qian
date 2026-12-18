@@ -741,5 +741,9 @@
 	"notify.m03_alarm": "车主是赤蛇帮的人，通缉 +2",
 	"mission.failed.left_area": "你离开了防守区域",
 	"notify.m03_defend_start": "防守开始，撑过 60 秒",
-	"notify.m03_delivered": "车已交付"
+	"notify.m03_delivered": "车已交付",
+	"vehicle.tow": "拖车",
+	"npc.mo": "老莫",
+	"mission.m04.wb.d1": "老莫：货被赤蛇帮劫了，在 7 号仓库。",
+	"mission.m04.wb.d2": "凯尔：我去拿回来。"
 }

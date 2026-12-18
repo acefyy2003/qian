@@ -13,7 +13,7 @@ signal ui_changed(kind: String, open: int)
 signal close_modal_requested(kind: String)
 
 const SAVE_VERSION := 2
-const GAME_VERSION := "0.1.4"
+const GAME_VERSION := "0.1.5"
 ## 模态 kind → 是否暂停世界；结果面板入栈但不暂停世界。
 const MODAL_PAUSES := {
 	"pause": true,
@@ -45,6 +45,8 @@ var stats: Dictionary = {}
 var playtime := 0.0
 var difficulty := 1.0
 var night_factor := 0.0
+## 室内状态（v0.1.5）：{} 表示室外；室内为 {"id": "safehouse_start", "x": .., "y": ..}。
+var indoor: Dictionary = {}
 
 var weapons_order := ["fist", "bat", "pistol", "smg", "shotgun", "rifle", "grenade"]
 
@@ -120,6 +122,7 @@ func reset_new_game() -> void:
 	}
 	stats = {"kills": 0, "missions": 0, "earned": 0, "deaths": 0, "driven": 0.0, "robbed": 0}
 	playtime = 0.0
+	indoor = {}
 	ui_open = 0
 	ui_kind = "none"
 	ui_stack = []
@@ -480,7 +483,7 @@ func reset_notify_listener() -> void:
 
 # ------------------------------------------------------------------ 存档 v2
 func save_path(slot: int) -> String:
-	return "user://save_%d.json" % slot
+	return Qa.save_path(slot)
 
 
 func has_save(slot: int) -> bool:
@@ -520,7 +523,7 @@ func collect_payload() -> Dictionary:
 			var revs: Dictionary = ms.get("mission_revision", {})
 			revs[active] = int(m.get("revision", 0))
 			ms["mission_revision"] = revs
-	return {
+	var payload := {
 		"money": money,
 		"health": health,
 		"armor": armor,
@@ -537,6 +540,10 @@ func collect_payload() -> Dictionary:
 		"vehicle": _vehicle_state(),
 		"checkpoint": _checkpoint_state(),
 	}
+	# 室内为可选字段：旧档没有该键 = 室外。
+	if not indoor.is_empty():
+		payload["indoor"] = indoor.duplicate(true)
+	return payload
 
 
 func collect_save_data(slot: int, kind: String = "manual") -> Dictionary:
@@ -649,6 +656,8 @@ func load_game(slot: int) -> bool:
 	if stats.is_empty():
 		stats = {"kills": 0, "missions": 0, "earned": 0, "deaths": 0, "driven": 0.0, "robbed": 0}
 	playtime = float(payload.get("playtime", 0.0))
+	var ind = payload.get("indoor", {})
+	indoor = ind if ind is Dictionary else {}
 	last_slot_used = int(mission_state.get("last_manual_slot", slot if slot > 0 else 1))
 	_pending_vehicle = payload.get("vehicle", {})
 	_pending_checkpoint = payload.get("checkpoint", {})

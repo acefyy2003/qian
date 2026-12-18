@@ -66,10 +66,11 @@
 	},
 	"suv": {
 		"name_key": "vehicle.suv",
-		"sprite": "res://assets/art/car_suv.png",
+		"sprite": "res://assets/art/kit/vehicles/car_suv_urban.png",
+		"legacy_sprite": "res://assets/art/car_suv.png",
 		"size": [
-			44,
-			90
+			24,
+			56
 		],
 		"max_speed": 500.0,
 		"accel": 275.0,
@@ -79,19 +80,20 @@
 		"health": 350.0,
 		"weight": 1.35,
 		"value": 14000,
-		"sprite_rotation_deg": 0,
+		"sprite_rotation_deg": -90,
 		"collision_size": [
-			44,
-			90
+			22,
+			54
 		],
 		"traffic_weight": 14
 	},
 	"van": {
 		"name_key": "vehicle.van",
-		"sprite": "res://assets/art/car_van.png",
+		"sprite": "res://assets/art/kit/vehicles/car_van_utility.png",
+		"legacy_sprite": "res://assets/art/car_van.png",
 		"size": [
-			44,
-			94
+			24,
+			72
 		],
 		"max_speed": 460.0,
 		"accel": 240.0,
@@ -101,12 +103,16 @@
 		"health": 400.0,
 		"weight": 1.5,
 		"value": 12000,
-		"sprite_rotation_deg": 0,
+		"sprite_rotation_deg": -90,
 		"collision_size": [
-			44,
-			94
+			22,
+			70
 		],
-		"traffic_weight": 9
+		"traffic_weight": 9,
+		"long_vehicle": true,
+		"min_segment_tiles": 12,
+		"straight_bias": 0.65,
+		"traffic_speed_scale": 0.9
 	},
 	"truck": {
 		"name_key": "vehicle.truck",
@@ -174,10 +180,11 @@
 	},
 	"gang": {
 		"name_key": "vehicle.gang",
-		"sprite": "res://assets/art/car_gang.png",
+		"sprite": "res://assets/art/kit/vehicles/car_gang_lowrider.png",
+		"legacy_sprite": "res://assets/art/car_gang.png",
 		"size": [
-			40,
-			86
+			24,
+			56
 		],
 		"max_speed": 620.0,
 		"accel": 390.0,
@@ -187,11 +194,37 @@
 		"health": 300.0,
 		"weight": 1.0,
 		"value": 0,
-		"sprite_rotation_deg": 0,
+		"sprite_rotation_deg": -90,
 		"collision_size": [
-			40,
-			86
+			22,
+			54
 		]
+	},
+	"tow": {
+		"name_key": "vehicle.tow",
+		"sprite": "res://assets/art/kit/vehicles/truck_tow.png",
+		"size": [
+			24,
+			88
+		],
+		"max_speed": 360.0,
+		"accel": 180.0,
+		"brake": 540.0,
+		"reverse_speed": 130.0,
+		"turn": 1.6,
+		"health": 620.0,
+		"weight": 2.4,
+		"value": 22000,
+		"sprite_rotation_deg": -90,
+		"collision_size": [
+			22,
+			86
+		],
+		"tow_hook": [
+			10,
+			16
+		],
+		"tow_attach": false
 	},
 	"ambulance": {
 		"name_key": "vehicle.ambulance",

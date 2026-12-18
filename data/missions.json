@@ -826,5 +826,103 @@
 				]
 			}
 		]
+	},
+	{
+		"id": "main_04_wb",
+		"kind": "main",
+		"order": 3,
+		"giver": "poi.garage",
+		"title": "mission.m04.title",
+		"brief": "mission.m04.summary",
+		"reward": {
+			"money": 1600,
+			"armor": 60,
+			"ammo": {
+				"pistol": 36
+			}
+		},
+		"repeatable": true,
+		"debug_only": true,
+		"progression": false,
+		"revision": 1,
+		"return_poi": "poi.garage",
+		"fail": {
+			"conditions": [
+				"player_dead",
+				"time_expired"
+			]
+		},
+		"steps": [
+			{
+				"id": "s1",
+				"type": "dialogue",
+				"obj": "mission.m04.s1",
+				"dialog": [
+					"npc.mo|mission.m04.wb.d1",
+					"npc.player|mission.m04.wb.d2"
+				]
+			},
+			{
+				"id": "s2",
+				"type": "goto",
+				"target": "poi.warehouse",
+				"radius": 180,
+				"time_limit": 300,
+				"obj": "mission.m04.s2"
+			},
+			{
+				"id": "s3",
+				"type": "defend",
+				"target": "poi.warehouse",
+				"arrive_radius": 180,
+				"stop_seconds": 1.0,
+				"require_vehicle": "",
+				"duration": 45.0,
+				"waves": [
+					{
+						"at": 0.0,
+						"count": 4,
+						"type": "gang"
+					},
+					{
+						"at": 20.0,
+						"count": 4,
+						"type": "gang"
+					}
+				],
+				"max_alive": 6,
+				"wave_spawn_guarantee": true,
+				"wave_overflow": "retreat_oldest",
+				"spawn_radius": [
+					300,
+					460
+				],
+				"checkpoint_on": "arrive",
+				"obj": "mission.m04.s3"
+			},
+			{
+				"id": "s4",
+				"type": "interact",
+				"target": "poi.warehouse",
+				"radius": 140,
+				"hold_seconds": 1.5,
+				"wanted_on_complete": 2,
+				"checkpoint": true,
+				"obj": "mission.m04.s6"
+			},
+			{
+				"id": "s5",
+				"type": "escape",
+				"time_limit": 240,
+				"obj": "mission.m04.s7"
+			},
+			{
+				"id": "s6",
+				"type": "goto",
+				"target": "poi.garage",
+				"radius": 160,
+				"obj": "mission.m04.s8"
+			}
+		]
 	}
 ]

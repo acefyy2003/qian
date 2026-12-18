@@ -8,6 +8,11 @@ var game: Node2D
 func _ready() -> void:
 	randomize()
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# 正式包门禁（QA-1401）：拒绝测试参数，零写入，退出码 2。
+	if Qa.blocked:
+		print("[QA] release build refuses test arguments")
+		get_tree().quit(2)
+		return
 	var args := OS.get_cmdline_args()
 	if "--smoke" in args or "--smoke" in OS.get_cmdline_user_args():
 		show_menu()
