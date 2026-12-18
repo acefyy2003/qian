@@ -5,11 +5,58 @@
 原创城市、角色、任务、武器、载具、音乐与音效；不使用任何既有作品的名称、角色、剧情、音乐或素材。
 设计文档见 [`docs/design/`](docs/design/)（01~10 号文档与 data-examples）。
 
-当前版本：**v0.1.3**（第四轮迭代：QA-1201/1202/1203 + 三项 P3 + 美术 Phase 2A 收尾 + M03 重做 + 55 项冒烟）。
+当前版本：**v0.1.4**（第五轮迭代：统一模态栈 + `--qa-input` 10 条 UI 流程 + M03 60 s 三波实跑 + 冒烟 64 项 + 有限美术 P1 交付）。
 
 ---
 
-## 0. v0.1.3 本轮新增
+## 0. v0.1.4 本轮新增
+
+### 统一模态栈（LIFO / Esc 只关栈顶）
+
+- `Game.ui_stack` 改为 `{kind, pauses_world}` 栈：`push_ui` 同 kind 不重复入栈，`pop_ui(kind)` 幂等且不影响其他层；新增 `top_modal()`、`modal_depth()`、`any_pausing_modal()`、`request_close_top()` 与 `close_modal_requested` 信号。
+- Esc 唯一入口移到常驻 `main.gd`（`PROCESS_MODE_ALWAYS`，暂停时也能收到），转发 `game.handle_esc()`：死亡/被捕/载入忽略，否则只请求关闭栈顶；暂停菜单的设置/存档子视图先逐级返回。
+- 覆盖 8 种组合：暂停、地图、商店、对话、任务列表、帮助、结果、暂停子视图；补充暂停中 M 不打开地图、结果面板入栈但不暂停世界、双 Esc 同帧、重复关闭同一面板幂等。
+- 修复重复 `show_menu()` 会残留旧主菜单、导致点击命中的问题。
+
+### 引擎内 QA 输入（`--qa-input`）
+
+- 新增 `scripts/test/qa_autopilot.gd`：`Input.parse_input_event` 注入鼠标/按键，点击取控件中心，对话用交互键推进，覆盖 F1~F10 十条 UI 流程。
+- F1 新游戏、F2 暂停/继续、F3 设置/语言、F4 存档槽 3、F5 读档槽 3、F6 商店购买/关闭、F7 地图、F8 M03 接取/6 行对话、F9 抢车/喷漆/奖励、F10 模态组合。
+- 槽位使用临时槽 3，避免污染用户槽 1/2；连续运行 2 次均 `failures=0`。日志与截图均标注 **scripted，不是人工通过（H-01）**。
+
+### M03 完整 60 s 实跑
+
+- 防守波次新增 `wave_spawn_guarantee` 与 `wave_overflow: retreat_oldest`：每波保证生成 3 人，同屏上限 6，空位不足时最老一波撤退/清理（不计击杀、不掉落、不加钱/通缉）。
+- 冒烟新增 `m03_defend_live`：真实跑满 60 s，断言 3 波（0/20/40 s，±1.5 s）、总生成 9、同屏峰值 ≤6、无 NaN、s4 检查点、喷漆消星、交付奖励 $1,200 + 护甲 50、`main_index=3`、M04 可接。
+- 新增 `defend_spawn_count / defend_retreat_count / defend_wave_log` 只读观测字段，供冒烟与 QA 断言。
+
+### M03 旧档迁移与警察停火
+
+- 四类旧档逐项验证：旧进行中清空并提示一次、旧完成补 `main_index=3`、旧失败保留并在重接时清除、旧摘要“码头火并”仍显示、`mission_revision=2` 正常恢复。
+- 新增 `arrest_police_hold_fire`：被捕 0.3 s / 1.2 s 两个采样点警察不开火、玩家血量不变；释放后恢复开火；3 星按 G 仍拒捕。
+
+### 夜间状态型断言
+
+- 23:30：`night_factor=1.0`、角色提亮 1.16、轮廓光 0.34、地面分层 1.06；12:00 恢复；19:30→20:30 过渡 0.32→0.77 单调。
+- 新增截图 54 与 `build/night-v0.1.4/1920x1080/00_night_2330.png`。
+
+### 有限美术 P1（只交付，不集成）
+
+- `assets/art/kit/vehicles/`：厢式 van `car_van_utility`（80×32）、城市 SUV `car_suv_urban`（64×32）、帮派低趴车 `car_gang_lowrider`（64×32）、拖车 `truck_tow`（96×32，`TowHook≈(10,16)`）；车头朝右、含阴影与灯光。
+- `assets/art/kit/tiles/`：`interior_tileset.png`（512×320，16×10，32 px，160 格）+ `interior_tileset.index.txt` + `interior_preview.png`（12×8 商店/安全屋样板）。
+- 规格与旋转预览：`docs/art/ar-01-vehicles.md`、`docs/art/ar-02-interior-tileset.md`、`docs/art/ar-01-rotations.png`。
+- **未替换现有贴图、未接入任何场景、未改 `data/vehicles.json`**；生成器 `scripts/tools/gen_art_p1.gd` 可确定性重生成。
+
+### 冒烟与平台
+
+- 冒烟 **55 → 64**：新增 `modal_stack_esc`、`modal_lifo_pause_scope`、`modal_idempotent_double_esc`、`m03_defend_live`、`m03_revision_migration`、`arrest_police_hold_fire`、`night_contrast_state`、`qa_input_menu_flow`、`qa_input_m03_flow`；旧 55 项断言与通过条件未改写。
+- 截图 **42 → 57 张/档**（新增 42~56：7 种模态 Esc、LIFO、三波、迁移、夜间、QA 菜单/任务）。
+- 三档 64/64，`actual == requested`。
+- 平台：Linux 三档 **通过**；Windows 实机 / GPU 性能 / 音频 25 项 / 人工手测 **BLOCKED**；xdotool 外部注入只证明事件可达，不算人工通过。详见 `docs/qa/v0.1.4/`。
+
+---
+
+## 0.1 v0.1.3 本轮新增（保留）
 
 ### 状态优先级与伤害门控（QA-1201/1202/1203）
 
@@ -164,7 +211,9 @@ scripts/
   actors/                     # player、vehicle、traffic_car、police_car、pedestrian、gun_visual、actor_frames
   combat/                     # combat、effects、pickup、grenade
   ui/                         # hud、main_menu、pause_menu、settings_panel、save_slots_panel
-  test/smoke_runner.gd        # 55 项自动冒烟
+  test/smoke_runner.gd        # 64 项自动冒烟
+  test/qa_autopilot.gd        # --qa-input 10 条 UI 流程（引擎注入）
+  tools/gen_art_p1.gd         # v0.1.4 P1 美术生成器
 data/
   city.json                   # 城市尺寸 / 道路 / 分区 / 配色 / 公园 / POI
   crime.json                  # 抢劫 / 被捕 / 保护期参数
@@ -176,9 +225,13 @@ data/
 assets/
   art/                        # 旧版占位素材（保留回退）
   art/kit/                    # 美术套件 Phase 1（characters / vehicles / tiles / ui / weapons / fx）
+  art/kit/vehicles/           # v0.1.4 P1：van / SUV / 帮派 / 拖车 4 张（未接入）
+  art/kit/tiles/              # v0.1.4 P1：室内 tileset 512×320 + 索引 + 12×8 预览
   audio/                      # 程序合成音效与音乐
   fonts/                      # Noto Sans SC 子集（OFL）
+docs/art/                     # P1 规格与旋转预览
 docs/design/                  # 策划设计文档（01~10 与 JSON 示例）
+docs/qa/v0.1.4/               # 冒烟矩阵 / 平台验证 / 人工回归清单
 build/                        # 导出产物（已 gitignore）
 ```
 
@@ -196,52 +249,55 @@ build/                        # 导出产物（已 gitignore）
 
 ## 6. 测试与验证
 
-工程内置 55 项自动冒烟，在原 47 项（启动 / 移动 / 商店 / 上下车 / 驾驶 / 任务自动开始 / 抢劫 / 冻结 / 嵌套模态 / i18n / 硬编码文本 / 存档 / 迁移 / 载具落点 / 检查点 / 死亡 / 放弃 / 被捕 / 近战手雷 / M01 / M02 全流程等）基础上新增：HUD 连接前通知队列与迁移提示、死亡/失败互斥、被捕免伤、暂停态任务标记 i18n、空星底板、读档面板暗底、救护/巴士定点截图、M03 六阶段全流程。
+工程内置 64 项自动冒烟，在原 55 项基础上新增：统一模态栈 3 项（8 组合 + LIFO + 双 Esc 幂等）、M03 60 s 三波实跑、旧档迁移、被捕停火、夜间状态断言、QA 输入 F1~F7 / F8~F10 两组。
 
 ```bash
 ./Godot_v4.7.2-stable_linux.x86_64 --path . --resolution 1280x720 -- --smoke
 # 环境变量 SMOKE_SIZE=1920x1080 可强制窗口尺寸并输出 [RES] requested/actual
-# SMOKE_NIGHT=1 生成夜间对照；SMOKE_FPS=1 采样帧率；SMOKE_SHOTS=1 只出 UI 截图
-# 日志 build/smoke-v0.1.3.log、build/smoke-1080p.log、build/smoke-1440p.log
-# 截图 build/shots-v0.1.3/<分辨率>/*.png（每档 42 张）
-# 夜间对照 build/night-v0.1.3/1920x1080/00_night_2330.png
+# SMOKE_NIGHT=1 生成夜间对照；SMOKE_FPS=1 只采样帧率；SMOKE_SHOTS=1 只出 UI 截图
+# 日志 build/smoke-v0.1.4.log、build/smoke-1080p.log、build/smoke-1440p.log
+# 截图 build/shots-v0.1.4/<分辨率>/*.png（每档 57 张）
+# 夜间对照 build/night-v0.1.4/1920x1080/00_night_2330.png
+# QA 输入 build/qa-input-v0.1.4/qa-input.log（-- --qa-input）
 ```
 
-结果：**55 / 55 PASS**，三档分辨率均 `actual == requested`：
+结果：**64 / 64 PASS**，三档分辨率均 `actual == requested`：
 
 | 档位 | requested | actual | 结果 |
 | --- | --- | --- | --- |
-| 720p | 1280×720 | 1280×720 | 55/55 PASS |
-| 1080p | 1920×1080 | 1920×1080 | 55/55 PASS（连跑两次） |
-| 1440p | 2560×1440 | 2560×1440 | 55/55 PASS |
+| 720p | 1280×720 | 1280×720 | 64/64 PASS |
+| 1080p | 1920×1080 | 1920×1080 | 64/64 PASS |
+| 1440p | 2560×1440 | 2560×1440 | 64/64 PASS |
 
-性能（llvmpipe 软件渲染，100 次 × 0.1 s 采样）：720p 中位 32（30–37）、1080p 中位 19（17–20）、1440p 中位 12（11–13）。本环境无 GPU，以上仅作回归参考，显卡性能结论记为 BLOCKED。
+性能（llvmpipe 软件渲染，100 次 × 0.1 s 采样）：720p 中位 32（30–35）、1080p 中位 19（16–21）、1440p 中位 12（10–13）。本环境无 GPU，以上仅作回归参考，显卡性能结论记为 BLOCKED。
 
 ---
 
 ## 7. 已知问题与剩余项
 
-1. **车辆贴图仍为单张俯视**：本轮已做 90° 视觉吸附（物理连续、视觉离散），但套件没有 8 向车辆贴图；车辆斜向行驶时贴图保持最近 90° 朝向。
-2. **普通建筑 tile 化已覆盖五个分区，但没有东/西/北立面、多层屋顶与室内**：`oldtown / residential / downtown / neon / docks` 普通建筑与 15 个 POI 均为“屋顶 tile + 南立面 tile”；缺图时回退程序绘制。
-3. **van / SUV / 帮派车仍用旧占位图**；救护车与巴士已进入交通并有定点截图，但没有救护/公交任务、站点或上下客逻辑。
-4. **M04+ 与 S03+ 未展开**：本轮完成 M01、M02、M03、S01、S02、R02 样板；M04 可接但仍是占位数据，S03 拖车、室内、5 星战术、商店抢劫按要求延后。
+1. **车辆贴图仍为单张俯视**：90° 视觉吸附保留；本轮交付的 4 张 P1 车辆图（van/SUV/帮派/拖车）只在 `assets/art/kit/vehicles/`，**未替换、未接入**，斜向行驶仍保持最近 90° 朝向。
+2. **室内 tileset 已交付但未建 TileSet/场景**：160 格、索引、12×8 预览齐全；本轮不做室内场景、碰撞、室内小地图。
+3. **van / SUV / 帮派车仍用旧占位图**；P1 新图待 v0.1.5 接入；拖车仅素材，未加 `tow` 数据/交通/S03。
+4. **M04+ 与 S03+ 未展开**：M04 可接但仍是占位数据；P2 美术（立面/室内/8 向车）按计划不做。
 5. **夜间亮窗**：只在跨越 0.45 阈值时替换南立面窗 cell；POI 招牌占立面下沿大部分高度，亮窗更多出现在普通建筑立面。
 6. **中文字体子集**：新增文案已逐字检查；后续若再加大段文本需重新子集化。
 7. **Web 版**：可导出，但当前 VNC 自带 Chrome 缺 WebGL2，无法在本环境预览。
-8. **平台验证结论**（详见 `docs/qa/v0.1.3/platform-verification.md`）：
-   - Linux：已在本环境实机运行，三档分辨率 `actual == requested`，55/55 PASS。
-   - Windows：已导出 `.exe`，但当前沙箱无法运行 Windows 实机，**Windows 启动验证记为 BLOCKED**，不得视为已通过。
-   - GPU 性能：本环境无 GPU，只有 llvmpipe（720p 中位 32、1080p 19、1440p 12），**显卡帧率与显存结论记为 BLOCKED**。
-   - 音频：本环境音频驱动全部失败并回退 dummy 驱动，**真实音频设备下的 25 项听感验证记为 BLOCKED**。
-9. **每档截图 42 张**：高于计划的 38 张（新增用例截图），命名与分辨率目录一致；历史各版截图未清洗。
+8. **平台验证结论**（详见 `docs/qa/v0.1.4/platform-verification.md`）：
+   - Linux：已在本环境实机运行，三档 `actual == requested`，64/64 PASS。
+   - Windows：已导出 `.exe`，但当前沙箱无法运行 Windows 实机，**Windows 启动验证记为 BLOCKED**。
+   - GPU：本环境无 GPU，只有 llvmpipe（720p 中位 32、1080p 19、1440p 12），**显卡帧率与显存结论记为 BLOCKED**。
+   - 音频：本环境音频驱动全部失败并回退 dummy，**真实音频设备下的 25 项听感验证记为 BLOCKED**。
+   - 人工手测：需用户按 `docs/qa/v0.1.4/manual-regression.md` 执行；xdotool 只证明外部事件可达，**不替代人工通过（H-01）**。
+9. **每档截图 57 张**：旧 42 张编号/顺序不变，新增 42~56；历史各版截图未清洗。
 
 ---
 
 ## 8. 版本
 
+- v0.1.4 · 2026-12-18 · 统一模态栈 + `--qa-input` 10 流程 + M03 60 s 实跑 + 有限美术 P1 + 冒烟 64
 - v0.1.3 · 2026-12-18 · QA-1201/1202/1203 + 三项 P3 + 美术 Phase 2A 收尾 + M03 重做 + 冒烟 55
 - v0.1.2 · 2026-12-18 · V111 遗留修复 + 世界标签 i18n + 美术 Phase 2A + M02 重做 + 冒烟 47
 - v0.1.1 · 2026-12-18 · P0 修复 + 美术 Phase 1 + 内容样板
 - v0.1.0 · 2026-12-18 · 首轮可玩构建
 - 引擎：Godot 4.7.2 stable（`ed1daf0bf`）
-- 分支：`feat/v0.1.3`（不直接提交 main）
+- 分支：`feat/v0.1.4`（不直接提交 main）
