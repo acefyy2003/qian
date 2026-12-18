@@ -1,0 +1,86 @@
+{
+  "enabled_districts": ["oldtown", "residential", "downtown", "neon", "docks"],
+  "apply_to_poi": true,
+  "fallback_procedural": true,
+  "facade_height_tiles": 1,
+  "roof_detail_density": 0.12,
+  "max_roof_details": 6,
+  "night_window_threshold": 0.45,
+  "night": {
+    "actor_lift": 1.16,
+    "actor_rim_alpha": 0.34,
+    "actor_rim_color": [0.55, 0.70, 0.95],
+    "ground_lift_road": 1.08,
+    "ground_lift_sidewalk": 1.05,
+    "ground_lift_vegetation": 1.04,
+    "lamp_pool_alpha": 0.18,
+    "max_mean_luminance_gain": 0.08,
+    "min_actor_ground_contrast": 1.25,
+    "min_vegetation_road_contrast": 1.10
+  },
+  "shadow": {
+    "day_alpha": 0.26,
+    "night_alpha": 0.08,
+    "soft_layers": 3,
+    "offset": [6, 6]
+  },
+  "styles": {
+    "oldtown": {
+      "roof_fill": ["roof_tar_a", "roof_conc_a", "roof_conc_b"],
+      "roof_edge": ["roof_edge_n", "roof_edge_s", "roof_edge_w", "roof_edge_e"],
+      "roof_corner": ["roof_corner_nw", "roof_corner_ne", "roof_corner_sw", "roof_corner_se"],
+      "facade": ["wall_brick_plain", "wall_brick_window", "wall_brick_door", "wall_trim"],
+      "facade_details": ["wall_graffiti_a", "wall_balcony", "wall_window_shut", "wall_pipe_v", "wall_meter", "wall_light"],
+      "night_windows": ["wall_brick_window_lit"]
+    },
+    "residential": {
+      "roof_fill": ["roof_tar_a", "roof_tar_b", "roof_gravel_a"],
+      "roof_edge": ["roof_edge_n", "roof_edge_s", "roof_edge_w", "roof_edge_e"],
+      "roof_corner": ["roof_corner_nw", "roof_corner_ne", "roof_corner_sw", "roof_corner_se"],
+      "facade": ["wall_brick_plain", "wall_brick_window", "wall_brick_door", "wall_conc_plain"],
+      "facade_details": ["wall_balcony", "wall_window_shut", "wall_light", "awning_stripe_a", "wall_graffiti_b"],
+      "night_windows": ["wall_brick_window_lit"]
+    },
+    "downtown": {
+      "roof_fill": ["roof_conc_a", "roof_metal_a", "roof_metal_b"],
+      "roof_edge": ["roof_edge_n", "roof_edge_s", "roof_edge_w", "roof_edge_e"],
+      "roof_corner": ["roof_corner_nw", "roof_corner_ne", "roof_corner_sw", "roof_corner_se"],
+      "facade": ["wall_conc_plain", "wall_office_glass", "wall_office_door", "wall_trim"],
+      "facade_details": ["column", "wall_meter", "wall_light", "wall_sign_blank"],
+      "night_windows": ["wall_office_glass_lit", "wall_conc_window_lit"]
+    },
+    "neon": {
+      "roof_fill": ["roof_metal_a", "roof_tar_a", "roof_conc_b"],
+      "roof_edge": ["roof_edge_n", "roof_edge_s", "roof_edge_w", "roof_edge_e"],
+      "roof_corner": ["roof_corner_nw", "roof_corner_ne", "roof_corner_sw", "roof_corner_se"],
+      "facade": ["wall_shop_glass", "wall_brick_plain", "wall_shop_sign", "wall_trim"],
+      "facade_details": ["shop_neon_red", "shop_neon_cyan", "wall_marquee", "wall_awning_red", "wall_awning_cyan"],
+      "night_windows": ["wall_office_glass_lit", "wall_brick_window_lit"]
+    },
+    "docks": {
+      "roof_fill": ["roof_metal_a", "roof_metal_b", "roof_gravel_a"],
+      "roof_edge": ["roof_edge_n", "roof_edge_s", "roof_edge_w", "roof_edge_e"],
+      "roof_corner": ["roof_corner_nw", "roof_corner_ne", "roof_corner_sw", "roof_corner_se"],
+      "facade": ["wall_conc_plain", "wall_conc_window", "wall_door_metal", "wall_door_garage"],
+      "facade_details": ["wall_vent", "wall_pipe_v", "wall_graffiti_a", "wall_shop_shutter", "wall_meter"],
+      "night_windows": ["wall_conc_window_lit"]
+    }
+  },
+  "roof_details": ["skylight", "roof_hatch", "roof_vent", "roof_tank", "roof_stain_a", "roof_stain_b", "roof_pipe_h", "roof_pipe_v", "solar_a", "solar_b", "roof_billboard", "roof_patch", "roof_drain"],
+  "poi_facade": {
+    "safehouse": ["wall_brick_door", "wall_brick_window", "wall_light"],
+    "gunshop": ["wall_shop_glass", "wall_door_metal", "wall_shop_sign"],
+    "shop": ["wall_shop_glass", "wall_shop_sign", "wall_awning_red"],
+    "hospital": ["wall_office_glass", "door_double_glass", "wall_light"],
+    "club": ["wall_shop_glass", "shop_neon_red", "shop_neon_cyan", "wall_marquee"],
+    "cafe": ["wall_shop_glass", "wall_awning_cyan", "wall_light"],
+    "police": ["wall_conc_plain", "door_double_glass", "wall_sign_blank"],
+    "warehouse": ["wall_door_garage", "wall_door_metal", "wall_vent"],
+    "pier": ["wall_shop_shutter", "wall_conc_plain", "wall_light"],
+    "garage": ["wall_door_garage", "wall_door_metal", "wall_vent"],
+    "gas": ["wall_shop_glass", "wall_awning_red", "wall_sign_blank"],
+    "pawn": ["wall_shop_glass", "wall_door_metal", "wall_sign_blank"],
+    "construction": ["wall_graffiti_a", "wall_graffiti_b", "wall_shop_shutter"],
+    "food": ["wall_awning_cyan", "shop_neon_cyan", "wall_shop_glass"]
+  }
+}

@@ -1,0 +1,830 @@
+[
+	{
+		"id": "main_01",
+		"kind": "main",
+		"order": 0,
+		"giver": "poi.garage",
+		"title": "mission.m01.title",
+		"brief": "mission.m01.summary",
+		"reward": {
+			"money": 300
+		},
+		"start_wanted": 0,
+		"repeatable": false,
+		"auto_start": true,
+		"accept_step": "s3",
+		"dialog_start": [],
+		"dialog_done": [],
+		"fail": {
+			"conditions": [
+				"player_dead",
+				"vehicle_destroyed:mission",
+				"time_expired"
+			]
+		},
+		"steps": [
+			{
+				"id": "s1",
+				"type": "goto",
+				"target": "poi.safehouse_start",
+				"offset": [
+					0,
+					128
+				],
+				"radius": 64,
+				"obj": "mission.m01.s1",
+				"tutorial": "movement"
+			},
+			{
+				"id": "s2",
+				"type": "goto",
+				"target": "poi.garage",
+				"radius": 96,
+				"time_limit": 300,
+				"obj": "mission.m01.s2"
+			},
+			{
+				"id": "s3",
+				"type": "dialogue",
+				"obj": "mission.m01.s3",
+				"tutorial": "dialogue",
+				"dialog": [
+					"npc.mika|dlg.m01.intro.01",
+					"npc.player|dlg.m01.intro.02",
+					"npc.mika|dlg.m01.intro.03",
+					"npc.player|dlg.m01.intro.04",
+					"npc.mika|dlg.m01.intro.05",
+					"npc.mika|dlg.m01.intro.06"
+				]
+			},
+			{
+				"id": "s4",
+				"type": "vehicle_enter",
+				"target": "poi.garage",
+				"radius": 160,
+				"spawn_vehicle": {
+					"key": "mission",
+					"id": "sedan"
+				},
+				"checkpoint": true,
+				"obj": "mission.m01.s4",
+				"tutorial": "enter_vehicle",
+				"fail": [
+					"vehicle_destroyed"
+				]
+			},
+			{
+				"id": "s5",
+				"type": "vehicle_arrive",
+				"target": "poi.pier",
+				"radius": 192,
+				"stop_seconds": 1.0,
+				"time_limit": 360,
+				"require_vehicle": "mission",
+				"obj": "mission.m01.s5",
+				"tutorial": "map"
+			},
+			{
+				"id": "s6",
+				"type": "interact",
+				"target": "poi.pier",
+				"radius": 96,
+				"hold_seconds": 1.5,
+				"checkpoint": true,
+				"spawn_after": {
+					"key": "mission_old",
+					"id": "sedan2"
+				},
+				"obj": "mission.m01.s6",
+				"tutorial": "interact"
+			},
+			{
+				"id": "s7",
+				"type": "vehicle_arrive",
+				"target": "poi.garage",
+				"radius": 192,
+				"stop_seconds": 1.0,
+				"time_limit": 360,
+				"require_vehicle": "mission_old",
+				"obj": "mission.m01.s7"
+			},
+			{
+				"id": "s8",
+				"type": "dialogue",
+				"obj": "mission.m01.s8",
+				"dialog": [
+					"npc.mika|dlg.m01.outro.01",
+					"npc.player|dlg.m01.outro.02",
+					"npc.mika|dlg.m01.outro.03"
+				]
+			}
+		],
+		"return_poi": "poi.garage"
+	},
+	{
+		"id": "main_02",
+		"kind": "main",
+		"order": 1,
+		"giver": "poi.garage",
+		"title": "mission.m02.title",
+		"brief": "mission.m02.summary",
+		"reward": {
+			"money": 800,
+			"armor": 25
+		},
+		"repeatable": false,
+		"auto_start": false,
+		"accept_step": "s1",
+		"revision": 2,
+		"return_poi": "poi.garage",
+		"fail": {
+			"conditions": [
+				"player_dead",
+				"vehicle_destroyed:target",
+				"time_expired"
+			]
+		},
+		"steps": [
+			{
+				"id": "s1",
+				"type": "dialogue",
+				"obj": "mission.m02.s1",
+				"tutorial": "dialogue",
+				"dialog": [
+					"npc.mika|dlg.m02.intro.01",
+					"npc.player|dlg.m02.intro.02",
+					"npc.mika|dlg.m02.intro.03",
+					"npc.player|dlg.m02.intro.04",
+					"npc.mika|dlg.m02.intro.05"
+				]
+			},
+			{
+				"id": "s2",
+				"type": "goto",
+				"target": "poi.club",
+				"offset": [
+					0,
+					120
+				],
+				"radius": 96,
+				"time_limit": 360,
+				"obj": "mission.m02.s2",
+				"tutorial": "map"
+			},
+			{
+				"id": "s3",
+				"type": "carjack",
+				"target": "poi.club",
+				"offset": [
+					0,
+					120
+				],
+				"radius": 180,
+				"spawn_vehicle": {
+					"key": "target",
+					"id": "sports",
+					"exact_spawn": true
+				},
+				"owner": {
+					"faction": "civilian",
+					"offset": [
+						-40,
+						0
+					],
+					"witness_radius": 260,
+					"flee_seconds": 8.0,
+					"mission_npc": true,
+					"robbable": false
+				},
+				"wanted_on_enter": 1,
+				"checkpoint": true,
+				"obj": "mission.m02.s3",
+				"tutorial": "carjack"
+			},
+			{
+				"id": "s4",
+				"type": "vehicle_arrive",
+				"target": "poi.warehouse",
+				"radius": 192,
+				"stop_seconds": 1.5,
+				"time_limit": 420,
+				"require_vehicle": "target",
+				"exit_vehicle": true,
+				"checkpoint": true,
+				"obj": "mission.m02.s4",
+				"tutorial": "vehicle_damage"
+			},
+			{
+				"id": "s5",
+				"type": "dialogue",
+				"obj": "mission.m02.s5",
+				"dialog": [
+					"npc.buyer|dlg.m02.outro.01",
+					"npc.player|dlg.m02.outro.02",
+					"npc.buyer|dlg.m02.outro.03"
+				]
+			}
+		]
+	},
+	{
+		"id": "main_03",
+		"kind": "main",
+		"order": 2,
+		"giver": "poi.garage",
+		"title": "mission.m03.title",
+		"brief": "mission.m03.summary",
+		"reward": {
+			"money": 1200,
+			"armor": 50
+		},
+		"repeatable": false,
+		"auto_start": false,
+		"accept_step": "s1",
+		"revision": 2,
+		"return_poi": "poi.garage",
+		"fail": {
+			"conditions": [
+				"player_dead",
+				"vehicle_destroyed:target",
+				"time_expired",
+				"left_area"
+			]
+		},
+		"steps": [
+			{
+				"id": "s1",
+				"type": "dialogue",
+				"obj": "mission.m03.s1",
+				"tutorial": "dialogue",
+				"dialog": [
+					"npc.mika|dlg.m03.intro.01",
+					"npc.player|dlg.m03.intro.02",
+					"npc.mika|dlg.m03.intro.03",
+					"npc.player|dlg.m03.intro.04",
+					"npc.mika|dlg.m03.intro.05",
+					"npc.mika|dlg.m03.intro.06"
+				]
+			},
+			{
+				"id": "s2",
+				"type": "goto",
+				"target": "poi.club",
+				"offset": [
+					0,
+					120
+				],
+				"radius": 96,
+				"time_limit": 300,
+				"obj": "mission.m03.s2",
+				"tutorial": "map"
+			},
+			{
+				"id": "s3",
+				"type": "carjack",
+				"target": "poi.club",
+				"offset": [
+					0,
+					120
+				],
+				"radius": 180,
+				"spawn_vehicle": {
+					"key": "target",
+					"id": "sports",
+					"exact_spawn": true
+				},
+				"owner": {
+					"faction": "gang",
+					"offset": [
+						-40,
+						0
+					],
+					"armed": true,
+					"mission_npc": true,
+					"robbable": false,
+					"flee_seconds": 0.0
+				},
+				"wanted_on_enter": 2,
+				"require_witness": false,
+				"checkpoint": true,
+				"time_limit": 240,
+				"obj": "mission.m03.s3",
+				"tutorial": "carjack"
+			},
+			{
+				"id": "s4",
+				"type": "defend",
+				"target": "poi.warehouse",
+				"arrive_radius": 192,
+				"stop_seconds": 1.0,
+				"time_limit": 360,
+				"require_vehicle": "target",
+				"duration": 60.0,
+				"waves": [
+					{
+						"at": 0.0,
+						"count": 3,
+						"type": "gang"
+					},
+					{
+						"at": 20.0,
+						"count": 3,
+						"type": "gang"
+					},
+					{
+						"at": 40.0,
+						"count": 3,
+						"type": "gang"
+					}
+				],
+				"max_alive": 6,
+				"wave_spawn_guarantee": true,
+				"wave_overflow": "retreat_oldest",
+				"spawn_radius": [
+					360,
+					520
+				],
+				"leash_radius": 280,
+				"leash_grace": 8.0,
+				"checkpoint_on": "arrive",
+				"obj": "mission.m03.s4",
+				"tutorial": "defend"
+			},
+			{
+				"id": "s5",
+				"type": "spray",
+				"target_vehicle": "target",
+				"radius": 140,
+				"hold_seconds": 2.0,
+				"clear_wanted": true,
+				"fade": true,
+				"obj": "mission.m03.s5",
+				"tutorial": "spray"
+			},
+			{
+				"id": "s6",
+				"type": "vehicle_arrive",
+				"target": "poi.garage",
+				"radius": 160,
+				"stop_seconds": 1.5,
+				"time_limit": 360,
+				"require_vehicle": "target",
+				"exit_vehicle": true,
+				"obj": "mission.m03.s6",
+				"tutorial": "vehicle_damage"
+			}
+		],
+		"dialog_done": [
+			"npc.mika|dlg.m03.outro.01",
+			"npc.player|dlg.m03.outro.02",
+			"npc.mika|dlg.m03.outro.03"
+		]
+	},
+	{
+		"id": "main_04",
+		"kind": "main",
+		"order": 3,
+		"giver": "poi.cafe",
+		"title": "mission.main_04.title",
+		"brief": "mission.main_04.brief",
+		"reward": {
+			"money": 1600,
+			"armor": 60,
+			"ammo": {
+				"pistol": 36
+			}
+		},
+		"start_wanted": 3,
+		"dialog_start": [
+			"npc.vera|mission.main_04.d1",
+			"npc.player|mission.main_04.d2",
+			"npc.vera|mission.main_04.d3"
+		],
+		"dialog_done": [
+			"npc.vera|mission.main_04.dc1"
+		],
+		"steps": [
+			{
+				"type": "goto",
+				"target": "poi.police",
+				"radius": 170,
+				"obj": "mission.main_04.o1",
+				"checkpoint": true
+			},
+			{
+				"type": "collect",
+				"target": "poi.police",
+				"count": 1,
+				"radius": 300,
+				"obj": "mission.main_04.o2"
+			},
+			{
+				"type": "escape",
+				"obj": "mission.main_04.o3"
+			}
+		]
+	},
+	{
+		"id": "main_05",
+		"kind": "main",
+		"order": 4,
+		"giver": "poi.club",
+		"title": "mission.main_05.title",
+		"brief": "mission.main_05.brief",
+		"reward": {
+			"money": 3500,
+			"weapon": "rifle",
+			"ammo": {
+				"rifle": 60
+			}
+		},
+		"start_wanted": 4,
+		"dialog_start": [
+			"npc.chen|mission.main_05.d1",
+			"npc.player|mission.main_05.d2",
+			"npc.chen|mission.main_05.d3"
+		],
+		"dialog_done": [
+			"npc.chen|mission.main_05.dc1"
+		],
+		"steps": [
+			{
+				"type": "goto",
+				"target": "poi.construction",
+				"radius": 210,
+				"obj": "mission.main_05.o1",
+				"checkpoint": true
+			},
+			{
+				"type": "kill",
+				"target": "poi.construction",
+				"count": 6,
+				"spawn": "gang",
+				"obj": "mission.main_05.o2"
+			},
+			{
+				"type": "escape",
+				"obj": "mission.main_05.o3"
+			}
+		]
+	},
+	{
+		"id": "side_courier",
+		"kind": "side",
+		"giver": "poi.cafe",
+		"title": "mission.s01.title",
+		"brief": "mission.s01.summary",
+		"reward": {
+			"money": 500
+		},
+		"time_limit": 170,
+		"repeatable": true,
+		"cooldown": 600,
+		"bonus_per_second": 3,
+		"dialog_start": [],
+		"dialog_done": [
+			"npc.vera|mission.side_courier.dc1"
+		],
+		"steps": [
+			{
+				"id": "s1",
+				"type": "dialogue",
+				"obj": "mission.s01.s1",
+				"dialog": [
+					"npc.vera|mission.side_courier.d1"
+				]
+			},
+			{
+				"id": "s2",
+				"type": "goto",
+				"target": "poi.pier",
+				"radius": 170,
+				"obj": "mission.s01.s2",
+				"time_limit": 90
+			},
+			{
+				"id": "s3",
+				"type": "goto",
+				"target": "poi.hospital",
+				"radius": 170,
+				"obj": "mission.s01.s3",
+				"time_limit": 90
+			},
+			{
+				"id": "s4",
+				"type": "goto",
+				"target": "poi.gas",
+				"radius": 170,
+				"obj": "mission.s01.s4",
+				"time_limit": 90
+			},
+			{
+				"id": "s5",
+				"type": "goto",
+				"target": "poi.cafe",
+				"radius": 160,
+				"obj": "mission.s01.s5"
+			}
+		]
+	},
+	{
+		"id": "side_bounty",
+		"kind": "side",
+		"giver": "poi.club",
+		"title": "mission.side_bounty.title",
+		"brief": "mission.side_bounty.brief",
+		"reward": {
+			"money": 800,
+			"ammo": {
+				"pistol": 24
+			}
+		},
+		"dialog_start": [
+			"npc.chen|mission.side_bounty.d1"
+		],
+		"dialog_done": [
+			"npc.chen|mission.side_bounty.dc1"
+		],
+		"steps": [
+			{
+				"type": "goto",
+				"target": "poi.warehouse",
+				"radius": 200,
+				"obj": "mission.side_bounty.o1"
+			},
+			{
+				"type": "kill",
+				"target": "poi.warehouse",
+				"count": 3,
+				"spawn": "gang",
+				"obj": "mission.side_bounty.o2"
+			},
+			{
+				"type": "goto",
+				"target": "poi.club",
+				"radius": 160,
+				"obj": "mission.side_bounty.o3"
+			}
+		]
+	},
+	{
+		"id": "side_delivery",
+		"kind": "side",
+		"giver": "poi.garage",
+		"title": "mission.side_delivery.title",
+		"brief": "mission.side_delivery.brief",
+		"reward": {
+			"money": 700
+		},
+		"dialog_start": [
+			"npc.mika|mission.side_delivery.d1"
+		],
+		"dialog_done": [
+			"npc.mika|mission.side_delivery.dc1"
+		],
+		"steps": [
+			{
+				"type": "steal",
+				"target": "poi.garage",
+				"vehicle": "sports",
+				"radius": 220,
+				"obj": "mission.side_delivery.o1"
+			},
+			{
+				"type": "deliver",
+				"target": "poi.warehouse",
+				"radius": 190,
+				"need_vehicle": true,
+				"obj": "mission.side_delivery.o2"
+			}
+		]
+	},
+	{
+		"id": "side_vigilante",
+		"kind": "side",
+		"giver": "poi.police",
+		"title": "mission.s02.title",
+		"brief": "mission.s02.summary",
+		"reward": {
+			"money": 550,
+			"armor": 30
+		},
+		"repeatable": true,
+		"cooldown": 420,
+		"dialog_start": [
+			"npc.captain|mission.side_vigilante.d1"
+		],
+		"dialog_done": [
+			"npc.captain|mission.side_vigilante.dc1"
+		],
+		"steps": [
+			{
+				"id": "s1",
+				"type": "goto",
+				"target": "poi.conv",
+				"radius": 180,
+				"obj": "mission.s02.s1"
+			},
+			{
+				"id": "s2",
+				"type": "kill",
+				"target": "poi.conv",
+				"count": 2,
+				"spawn": "robber",
+				"time_limit": 90,
+				"obj": "mission.s02.s2",
+				"checkpoint": true
+			},
+			{
+				"id": "s3",
+				"type": "goto",
+				"target": "poi.warehouse",
+				"radius": 190,
+				"obj": "mission.s02.s3"
+			},
+			{
+				"id": "s4",
+				"type": "kill",
+				"target": "poi.warehouse",
+				"count": 2,
+				"spawn": "robber",
+				"time_limit": 90,
+				"obj": "mission.s02.s4"
+			},
+			{
+				"id": "s5",
+				"type": "goto",
+				"target": "poi.pier",
+				"radius": 190,
+				"obj": "mission.s02.s5"
+			},
+			{
+				"id": "s6",
+				"type": "kill",
+				"target": "poi.pier",
+				"count": 2,
+				"spawn": "robber",
+				"time_limit": 90,
+				"obj": "mission.s02.s6"
+			},
+			{
+				"id": "s7",
+				"type": "goto",
+				"target": "poi.police",
+				"radius": 160,
+				"obj": "mission.s02.s7"
+			}
+		]
+	},
+	{
+		"id": "side_race",
+		"kind": "side",
+		"giver": "poi.garage",
+		"title": "mission.side_race.title",
+		"brief": "mission.side_race.brief",
+		"reward": {
+			"money": 900
+		},
+		"time_limit": 160,
+		"dialog_start": [
+			"npc.mika|mission.side_race.d1"
+		],
+		"dialog_done": [
+			"npc.mika|mission.side_race.dc1"
+		],
+		"steps": [
+			{
+				"type": "goto",
+				"target": "poi.gas",
+				"radius": 160,
+				"obj": "mission.side_race.o1"
+			},
+			{
+				"type": "goto",
+				"target": "poi.pier",
+				"radius": 160,
+				"obj": "mission.side_race.o2"
+			},
+			{
+				"type": "goto",
+				"target": "poi.hospital",
+				"radius": 160,
+				"obj": "mission.side_race.o3"
+			},
+			{
+				"type": "goto",
+				"target": "poi.garage",
+				"radius": 160,
+				"obj": "mission.side_race.o4"
+			}
+		]
+	},
+	{
+		"id": "amb_robbery",
+		"kind": "ambient",
+		"giver": "",
+		"title": "mission.amb_robbery.title",
+		"brief": "mission.amb_robbery.brief",
+		"reward": {
+			"money": 300
+		},
+		"dialog_start": [],
+		"dialog_done": [],
+		"steps": [
+			{
+				"type": "goto",
+				"target": "poi.conv",
+				"radius": 180,
+				"obj": "mission.amb_robbery.o1"
+			},
+			{
+				"type": "kill",
+				"target": "poi.conv",
+				"count": 2,
+				"spawn": "robber",
+				"obj": "mission.amb_robbery.o2"
+			}
+		]
+	},
+	{
+		"id": "amb_gangfight",
+		"kind": "ambient",
+		"giver": "",
+		"title": "mission.amb_gangfight.title",
+		"brief": "mission.amb_gangfight.brief",
+		"reward": {
+			"money": 350
+		},
+		"dialog_start": [],
+		"dialog_done": [],
+		"steps": [
+			{
+				"type": "goto",
+				"target": "poi.warehouse",
+				"radius": 220,
+				"obj": "mission.amb_gangfight.o1"
+			},
+			{
+				"type": "kill",
+				"target": "poi.warehouse",
+				"count": 3,
+				"spawn": "gang",
+				"obj": "mission.amb_gangfight.o2"
+			}
+		]
+	},
+	{
+		"id": "amb_drop",
+		"kind": "ambient",
+		"giver": "",
+		"title": "mission.amb_drop.title",
+		"brief": "mission.amb_drop.brief",
+		"reward": {
+			"money": 260
+		},
+		"dialog_start": [],
+		"dialog_done": [],
+		"steps": [
+			{
+				"type": "collect",
+				"target": "poi.construction",
+				"count": 3,
+				"radius": 300,
+				"obj": "mission.amb_drop.o1"
+			}
+		]
+	},
+	{
+		"id": "r02_crash_medic",
+		"kind": "ambient",
+		"giver": "",
+		"title": "mission.r02.title",
+		"brief": "mission.r02.summary",
+		"reward": {
+			"money": 250
+		},
+		"repeatable": true,
+		"cooldown": 240,
+		"dialog_start": [],
+		"dialog_done": [],
+		"steps": [
+			{
+				"id": "s1",
+				"type": "goto",
+				"target": "poi.gas",
+				"radius": 220,
+				"obj": "mission.r02.s1"
+			},
+			{
+				"id": "s2",
+				"type": "interact",
+				"target": "poi.gas",
+				"radius": 90,
+				"hold_seconds": 3.0,
+				"obj": "mission.r02.s2",
+				"fail": [
+					"exploded"
+				]
+			}
+		]
+	}
+]

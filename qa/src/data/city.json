@@ -1,0 +1,50 @@
+{
+	"name": "city.lanport",
+	"size": [240, 240],
+	"tile": 32,
+	"road_width": 5,
+	"sidewalk_width": 2,
+	"roads_v": [10, 42, 76, 110, 144, 178, 212],
+	"roads_h": [10, 42, 76, 110, 144, 178, 212],
+	"districts": [
+		{"id": "neon", "name": "district.neon", "rect": [110, 110, 62, 62], "style": "neon"},
+		{"id": "docks", "name": "district.docks", "rect": [110, 110, 130, 130], "style": "docks"},
+		{"id": "downtown", "name": "district.downtown", "rect": [110, 0, 130, 120], "style": "downtown"},
+		{"id": "residential", "name": "district.residential", "rect": [0, 110, 130, 130], "style": "residential"},
+		{"id": "oldtown", "name": "district.oldtown", "rect": [0, 0, 130, 110], "style": "oldtown"}
+	],
+	"palettes": {
+		"oldtown": ["#7d5446", "#8c6653", "#6d4b42", "#96705a", "#634c45", "#8a5f4c"],
+		"downtown": ["#4c5664", "#414c59", "#5b6472", "#44505f", "#6b7381", "#39434f"],
+		"residential": ["#8b6b52", "#7e6c56", "#97765d", "#706451", "#a48267", "#6e5a49"],
+		"neon": ["#3e3b4e", "#4b4057", "#383540", "#534053", "#303440", "#463c52"],
+		"docks": ["#5e5f59", "#54564f", "#686960", "#4d4f4a", "#71726b", "#575852"]
+	},
+	"parks": [
+		{"block": [3, 3], "name": "park.central", "size": 1.0},
+		{"block": [1, 6], "name": "park.riverside", "size": 0.9}
+	],
+	"parking": [[5, 6], [6, 2], [0, 4]],
+	"water": [[0, 235, 240, 5]],
+	"beach": [[0, 233, 240, 2]],
+	"pois": [
+		{"id": "poi.safehouse_start", "block": [2, 5], "type": "safehouse", "name": "poi.safehouse_start", "shop": "safehouse"},
+		{"id": "poi.safehouse_downtown", "block": [7, 2], "type": "safehouse", "name": "poi.safehouse_downtown", "shop": "safehouse"},
+		{"id": "poi.gunshop", "block": [4, 1], "type": "gunshop", "name": "poi.gunshop", "shop": "gunshop"},
+		{"id": "poi.conv", "block": [1, 2], "type": "shop", "name": "poi.conv", "shop": "convenience"},
+		{"id": "poi.hospital", "block": [5, 2], "type": "hospital", "name": "poi.hospital", "shop": "hospital"},
+		{"id": "poi.club", "block": [4, 4], "type": "club", "name": "poi.club", "shop": "club"},
+		{"id": "poi.cafe", "block": [5, 4], "type": "cafe", "name": "poi.cafe", "shop": "cafe"},
+		{"id": "poi.police", "block": [4, 2], "type": "police", "name": "poi.police", "shop": "police"},
+		{"id": "poi.warehouse", "block": [6, 5], "type": "warehouse", "name": "poi.warehouse", "shop": "warehouse"},
+		{"id": "poi.pier", "block": [4, 7], "type": "pier", "name": "poi.pier", "shop": "pier"},
+		{"id": "poi.garage", "block": [6, 6], "type": "garage", "name": "poi.garage", "shop": "garage"},
+		{"id": "poi.gas", "block": [7, 6], "type": "gas", "name": "poi.gas", "shop": "gas"},
+		{"id": "poi.pawn", "block": [1, 1], "type": "pawn", "name": "poi.pawn", "shop": "pawn"},
+		{"id": "poi.construction", "block": [3, 6], "type": "construction", "name": "poi.construction", "shop": "construction"},
+		{"id": "poi.food", "block": [5, 5], "type": "food", "name": "poi.food", "shop": "food"}
+	],
+	"start": {"poi": "poi.safehouse_start"},
+	"traffic": {"max_cars": 26, "max_peds": 34, "max_cops": 8},
+	"lamp_spacing": 11
+}

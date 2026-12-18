@@ -1,0 +1,28 @@
+{
+	"robbery": {
+		"range_px": 320,
+		"angle_dot": 0.93,
+		"hold_seconds": 0.9,
+		"release_lockout": 0.5,
+		"target_cooldown": 30.0,
+		"global_cooldown": 1.5,
+		"wanted_add": 1,
+		"cash_min": 30,
+		"cash_max": 120,
+		"flee_seconds": 8.0,
+		"require_line_of_sight": true
+	},
+	"arrest": {
+		"max_stars": 2,
+		"range_px": 110.0,
+		"delay": 2.6,
+		"fine_ratio": 0.1,
+		"protection_seconds": 3.0,
+		"surrender": true
+	},
+	"protection": {
+		"after_load": 3.0,
+		"after_respawn": 3.0,
+		"after_arrest": 3.0
+	}
+}

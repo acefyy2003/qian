@@ -1,0 +1,272 @@
+{
+  "schema_version": 1,
+  "shops": [
+    {
+      "id": "shop_quickmart_oldtown",
+      "name_key": "shop.quickmart_oldtown.name",
+      "type": "convenience",
+      "district": "dist_oldtown",
+      "door": [330.0, 470.0],
+      "interior": "int_convenience",
+      "hours": { "open": "00:00", "close": "23:59" },
+      "unlock": "start",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "food_snack", "kind": "consumable", "price": 15, "stock": -1, "unlock": "start" },
+        { "item_id": "drink_energy", "kind": "consumable", "price": 25, "stock": -1, "unlock": "start" },
+        { "item_id": "bandage", "kind": "consumable", "price": 60, "stock": -1, "unlock": "start" },
+        { "item_id": "mask", "kind": "consumable", "price": 80, "stock": 5, "unlock": "start" },
+        { "item_id": "newspaper", "kind": "consumable", "price": 5, "stock": -1, "unlock": "start" }
+      ]
+    },
+    {
+      "id": "shop_quickmart_north",
+      "name_key": "shop.quickmart_north.name",
+      "type": "convenience",
+      "district": "dist_northshore",
+      "door": [680.0, 280.0],
+      "interior": "int_convenience",
+      "hours": { "open": "00:00", "close": "23:59" },
+      "unlock": "start",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "food_snack", "kind": "consumable", "price": 15, "stock": -1, "unlock": "start" },
+        { "item_id": "drink_energy", "kind": "consumable", "price": 25, "stock": -1, "unlock": "start" },
+        { "item_id": "bandage", "kind": "consumable", "price": 60, "stock": -1, "unlock": "start" },
+        { "item_id": "newspaper", "kind": "consumable", "price": 5, "stock": -1, "unlock": "start" }
+      ]
+    },
+    {
+      "id": "shop_quickmart_beach",
+      "name_key": "shop.quickmart_beach.name",
+      "type": "convenience",
+      "district": "dist_south_beach",
+      "door": [420.0, 1020.0],
+      "interior": "int_convenience",
+      "hours": { "open": "00:00", "close": "23:59" },
+      "unlock": "start",
+      "buy_multiplier": 1.1,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "food_snack", "kind": "consumable", "price": 15, "stock": -1, "unlock": "start" },
+        { "item_id": "drink_energy", "kind": "consumable", "price": 25, "stock": -1, "unlock": "start" },
+        { "item_id": "bandage", "kind": "consumable", "price": 60, "stock": -1, "unlock": "start" },
+        { "item_id": "sunscreen", "kind": "consumable", "price": 20, "stock": -1, "unlock": "start" }
+      ]
+    },
+    {
+      "id": "shop_pawn_oldtown",
+      "name_key": "shop.pawn_oldtown.name",
+      "type": "pawn",
+      "district": "dist_oldtown",
+      "door": [180.0, 760.0],
+      "interior": "int_pawnshop",
+      "hours": { "open": "09:00", "close": "20:00" },
+      "unlock": "start",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "sell_collectible", "kind": "service", "price": 0, "stock": -1, "unlock": "start" },
+        { "item_id": "buy_back", "kind": "service", "price": 0, "stock": -1, "unlock": "start" }
+      ]
+    },
+    {
+      "id": "shop_pawn_ironport",
+      "name_key": "shop.pawn_ironport.name",
+      "type": "pawn",
+      "district": "dist_ironport",
+      "door": [900.0, 600.0],
+      "interior": "int_pawnshop",
+      "hours": { "open": "10:00", "close": "22:00" },
+      "unlock": "start",
+      "buy_multiplier": 0.95,
+      "sell_multiplier": 0.55,
+      "inventory": [
+        { "item_id": "sell_collectible", "kind": "service", "price": 0, "stock": -1, "unlock": "start" },
+        { "item_id": "buy_back", "kind": "service", "price": 0, "stock": -1, "unlock": "start" }
+      ]
+    },
+    {
+      "id": "shop_iron_arms_oldtown",
+      "name_key": "shop.iron_arms_oldtown.name",
+      "type": "weapon",
+      "district": "dist_oldtown",
+      "door": [300.0, 700.0],
+      "interior": "int_gunshop",
+      "hours": { "open": "08:00", "close": "22:00" },
+      "unlock": "mission.m04_dockside_heat.done",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "wpn_bat", "kind": "weapon", "price": 120, "stock": -1, "unlock": "start" },
+        { "item_id": "wpn_pistol_m9", "kind": "weapon", "price": 450, "stock": -1, "unlock": "mission.m01_homecoming.done" },
+        { "item_id": "ammo_9mm", "kind": "ammo", "price": 48, "stock": -1, "unlock": "mission.m01_homecoming.done" },
+        { "item_id": "armor_pack_50", "kind": "consumable", "price": 250, "stock": -1, "unlock": "mission.m04_dockside_heat.done" },
+        { "item_id": "medkit_50", "kind": "consumable", "price": 120, "stock": -1, "unlock": "mission.m04_dockside_heat.done" }
+      ]
+    },
+    {
+      "id": "shop_iron_arms_ironport",
+      "name_key": "shop.iron_arms_ironport.name",
+      "type": "weapon",
+      "district": "dist_ironport",
+      "door": [940.0, 650.0],
+      "interior": "int_gunshop",
+      "hours": { "open": "08:00", "close": "23:00" },
+      "unlock": "mission.m04_dockside_heat.done",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "wpn_pistol_m9", "kind": "weapon", "price": 450, "stock": -1, "unlock": "mission.m01_homecoming.done" },
+        { "item_id": "wpn_smg_vesper", "kind": "weapon", "price": 1800, "stock": -1, "unlock": "mission.m06_neon_deal.done" },
+        { "item_id": "wpn_shotgun_breaker", "kind": "weapon", "price": 1600, "stock": -1, "unlock": "mission.m04_dockside_heat.done" },
+        { "item_id": "wpn_rifle_ranger", "kind": "weapon", "price": 3800, "stock": -1, "unlock": "mission.m10_harbor_storm.done" },
+        { "item_id": "wpn_grenade", "kind": "weapon", "price": 150, "stock": -1, "unlock": "mission.m04_dockside_heat.done" },
+        { "item_id": "wpn_molotov", "kind": "weapon", "price": 120, "stock": -1, "unlock": "mission.m04_dockside_heat.done" },
+        { "item_id": "ammo_9mm", "kind": "ammo", "price": 48, "stock": -1, "unlock": "mission.m01_homecoming.done" },
+        { "item_id": "ammo_12g", "kind": "ammo", "price": 60, "stock": -1, "unlock": "mission.m04_dockside_heat.done" },
+        { "item_id": "ammo_556", "kind": "ammo", "price": 120, "stock": -1, "unlock": "mission.m10_harbor_storm.done" },
+        { "item_id": "ammo_308", "kind": "ammo", "price": 90, "stock": -1, "unlock": "mission.m10_harbor_storm.done" },
+        { "item_id": "armor_pack_50", "kind": "consumable", "price": 250, "stock": -1, "unlock": "mission.m04_dockside_heat.done" },
+        { "item_id": "medkit_50", "kind": "consumable", "price": 120, "stock": -1, "unlock": "mission.m04_dockside_heat.done" }
+      ]
+    },
+    {
+      "id": "shop_iron_arms_beach",
+      "name_key": "shop.iron_arms_beach.name",
+      "type": "weapon",
+      "district": "dist_south_beach",
+      "door": [300.0, 1000.0],
+      "interior": "int_gunshop",
+      "hours": { "open": "10:00", "close": "23:59" },
+      "unlock": "mission.m04_dockside_heat.done",
+      "buy_multiplier": 1.05,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "wpn_pistol_m9", "kind": "weapon", "price": 450, "stock": -1, "unlock": "mission.m01_homecoming.done" },
+        { "item_id": "wpn_smg_vesper", "kind": "weapon", "price": 1800, "stock": -1, "unlock": "mission.m06_neon_deal.done" },
+        { "item_id": "wpn_shotgun_breaker", "kind": "weapon", "price": 1600, "stock": -1, "unlock": "mission.m04_dockside_heat.done" },
+        { "item_id": "ammo_9mm", "kind": "ammo", "price": 48, "stock": -1, "unlock": "mission.m01_homecoming.done" },
+        { "item_id": "ammo_12g", "kind": "ammo", "price": 60, "stock": -1, "unlock": "mission.m04_dockside_heat.done" },
+        { "item_id": "armor_pack_50", "kind": "consumable", "price": 250, "stock": -1, "unlock": "mission.m04_dockside_heat.done" }
+      ]
+    },
+    {
+      "id": "shop_mo_garage",
+      "name_key": "shop.mo_garage.name",
+      "type": "garage",
+      "district": "dist_oldtown",
+      "door": [210.0, 520.0],
+      "interior": "int_mo_garage",
+      "hours": { "open": "07:00", "close": "23:00" },
+      "unlock": "start",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "service_repair_minor", "kind": "service", "price": 120, "stock": -1, "unlock": "start" },
+        { "item_id": "service_repair_full", "kind": "service", "price": 350, "stock": -1, "unlock": "start" },
+        { "item_id": "service_respray", "kind": "service", "price": 300, "stock": -1, "unlock": "start" },
+        { "item_id": "service_color", "kind": "service", "price": 150, "stock": -1, "unlock": "start" },
+        { "item_id": "service_register_vehicle", "kind": "service", "price": 2000, "stock": -1, "unlock": "start" }
+      ]
+    },
+    {
+      "id": "shop_turbo_garage",
+      "name_key": "shop.turbo_garage.name",
+      "type": "garage",
+      "district": "dist_ironport",
+      "door": [1100.0, 720.0],
+      "interior": "int_turbo_garage",
+      "hours": { "open": "07:00", "close": "23:59" },
+      "unlock": "mission.m03_clean_ride.done",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "service_repair_minor", "kind": "service", "price": 120, "stock": -1, "unlock": "start" },
+        { "item_id": "service_repair_full", "kind": "service", "price": 350, "stock": -1, "unlock": "start" },
+        { "item_id": "service_respray", "kind": "service", "price": 300, "stock": -1, "unlock": "start" },
+        { "item_id": "service_color", "kind": "service", "price": 150, "stock": -1, "unlock": "start" },
+        { "item_id": "service_register_vehicle", "kind": "service", "price": 2000, "stock": -1, "unlock": "start" },
+        { "item_id": "upgrade_engine_1", "kind": "upgrade", "price": 1500, "stock": -1, "unlock": "mission.m03_clean_ride.done" },
+        { "item_id": "upgrade_engine_2", "kind": "upgrade", "price": 3500, "stock": -1, "unlock": "mission.m08_freeway_score.done" },
+        { "item_id": "upgrade_engine_3", "kind": "upgrade", "price": 7000, "stock": -1, "unlock": "mission.m10_harbor_storm.done" },
+        { "item_id": "upgrade_brake_1", "kind": "upgrade", "price": 800, "stock": -1, "unlock": "mission.m03_clean_ride.done" },
+        { "item_id": "upgrade_brake_2", "kind": "upgrade", "price": 1800, "stock": -1, "unlock": "mission.m08_freeway_score.done" },
+        { "item_id": "upgrade_brake_3", "kind": "upgrade", "price": 3500, "stock": -1, "unlock": "mission.m10_harbor_storm.done" },
+        { "item_id": "upgrade_tire_1", "kind": "upgrade", "price": 1000, "stock": -1, "unlock": "mission.m03_clean_ride.done" },
+        { "item_id": "upgrade_tire_2", "kind": "upgrade", "price": 2200, "stock": -1, "unlock": "mission.m08_freeway_score.done" },
+        { "item_id": "upgrade_tire_3", "kind": "upgrade", "price": 4200, "stock": -1, "unlock": "mission.m10_harbor_storm.done" },
+        { "item_id": "upgrade_nitro", "kind": "upgrade", "price": 2500, "stock": -1, "unlock": "mission.m08_freeway_score.done" },
+        { "item_id": "upgrade_armor", "kind": "upgrade", "price": 3000, "stock": -1, "unlock": "mission.m08_freeway_score.done" }
+      ]
+    },
+    {
+      "id": "shop_hospital_north",
+      "name_key": "shop.hospital_north.name",
+      "type": "hospital",
+      "district": "dist_northshore",
+      "door": [600.0, 200.0],
+      "interior": "int_hospital",
+      "hours": { "open": "00:00", "close": "23:59" },
+      "unlock": "start",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "service_treatment", "kind": "service", "price": 150, "stock": -1, "unlock": "start" },
+        { "item_id": "service_armor_full", "kind": "service", "price": 400, "stock": -1, "unlock": "start" },
+        { "item_id": "medkit_50", "kind": "consumable", "price": 120, "stock": -1, "unlock": "start" }
+      ]
+    },
+    {
+      "id": "shop_clinic_oldtown",
+      "name_key": "shop.clinic_oldtown.name",
+      "type": "hospital",
+      "district": "dist_oldtown",
+      "door": [120.0, 540.0],
+      "interior": "int_clinic",
+      "hours": { "open": "08:00", "close": "22:00" },
+      "unlock": "start",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "service_treatment_small", "kind": "service", "price": 80, "stock": -1, "unlock": "start" },
+        { "item_id": "medkit_50", "kind": "consumable", "price": 120, "stock": -1, "unlock": "start" }
+      ]
+    },
+    {
+      "id": "shop_clinic_south",
+      "name_key": "shop.clinic_south.name",
+      "type": "hospital",
+      "district": "dist_south_beach",
+      "door": [480.0, 1050.0],
+      "interior": "int_clinic",
+      "hours": { "open": "08:00", "close": "23:00" },
+      "unlock": "start",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.5,
+      "inventory": [
+        { "item_id": "service_treatment_small", "kind": "service", "price": 80, "stock": -1, "unlock": "start" },
+        { "item_id": "medkit_50", "kind": "consumable", "price": 120, "stock": -1, "unlock": "start" }
+      ]
+    },
+    {
+      "id": "shop_central_mall",
+      "name_key": "shop.central_mall.name",
+      "type": "clothes",
+      "district": "dist_downtown",
+      "door": [560.0, 620.0],
+      "interior": "int_mall",
+      "hours": { "open": "10:00", "close": "22:00" },
+      "unlock": "start",
+      "buy_multiplier": 1.0,
+      "sell_multiplier": 0.3,
+      "inventory": [
+        { "item_id": "outfit_casual", "kind": "cosmetic", "price": 50, "stock": -1, "unlock": "start" },
+        { "item_id": "outfit_street", "kind": "cosmetic", "price": 200, "stock": -1, "unlock": "start" },
+        { "item_id": "outfit_suit", "kind": "cosmetic", "price": 500, "stock": -1, "unlock": "start" }
+      ]
+    }
+  ]
+}

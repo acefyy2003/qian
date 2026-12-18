@@ -1,0 +1,636 @@
+{
+  "schema_version": 1,
+  "world": {
+    "world_size": [1280, 1280],
+    "chunk_size": 64,
+    "spawn": [252.0, 560.0],
+    "start_time": "08:00",
+    "day_length_minutes": 24,
+    "weather_weights": {
+      "clear": 0.45,
+      "cloudy": 0.25,
+      "rain": 0.18,
+      "storm": 0.07,
+      "fog": 0.05
+    },
+    "caps": {
+      "vehicles": 18,
+      "pedestrians": 40,
+      "police": 30,
+      "projectiles": 120,
+      "lights": 24
+    },
+    "timescale": 1.0
+  },
+  "districts": [
+    {
+      "id": "dist_crown_hills",
+      "name_key": "district.crown_hills.name",
+      "rect": [0, 0, 420, 320],
+      "palette": ["#C9A86A", "#2F4A35", "#F1E6D0"],
+      "ambient": "sfx_wind_loop",
+      "danger": 1,
+      "control": 4
+    },
+    {
+      "id": "dist_northshore",
+      "name_key": "district.northshore.name",
+      "rect": [420, 0, 860, 320],
+      "palette": ["#D8D2C4", "#6FA8C9", "#8FBF7A"],
+      "ambient": "sfx_traffic_ambience",
+      "danger": 1,
+      "control": 3
+    },
+    {
+      "id": "dist_saltmarsh",
+      "name_key": "district.saltmarsh.name",
+      "rect": [860, 0, 1280, 320],
+      "palette": ["#8A8F72", "#7A5A34", "#C9C4B0"],
+      "ambient": "sfx_wind_loop",
+      "danger": 2,
+      "control": 1
+    },
+    {
+      "id": "dist_oldtown",
+      "name_key": "district.oldtown.name",
+      "rect": [0, 320, 420, 880],
+      "palette": ["#7A3B2E", "#3A2A24", "#E8B86A"],
+      "ambient": "sfx_traffic_ambience",
+      "danger": 2,
+      "control": 2
+    },
+    {
+      "id": "dist_downtown",
+      "name_key": "district.downtown.name",
+      "rect": [420, 320, 860, 880],
+      "palette": ["#3E5F7A", "#6A4C93", "#D9E6F2"],
+      "ambient": "sfx_traffic_ambience",
+      "danger": 3,
+      "control": 5
+    },
+    {
+      "id": "dist_ironport",
+      "name_key": "district.ironport.name",
+      "rect": [860, 320, 1280, 880],
+      "palette": ["#4A4F55", "#B5652E", "#E0B23C"],
+      "ambient": "sfx_factory_hum",
+      "danger": 3,
+      "control": 2
+    },
+    {
+      "id": "dist_south_beach",
+      "name_key": "district.south_beach.name",
+      "rect": [0, 880, 520, 1280],
+      "palette": ["#C23B7A", "#2FA3B8", "#3E7A4A"],
+      "ambient": "sfx_waves_loop",
+      "danger": 2,
+      "control": 2
+    },
+    {
+      "id": "dist_blackwater",
+      "name_key": "district.blackwater.name",
+      "rect": [520, 880, 980, 1280],
+      "palette": ["#23352A", "#4A3A28", "#8FA39A"],
+      "ambient": "sfx_crickets",
+      "danger": 3,
+      "control": 1
+    },
+    {
+      "id": "dist_southport",
+      "name_key": "district.southport.name",
+      "rect": [980, 880, 1280, 1280],
+      "palette": ["#2E3A44", "#3E6A82", "#D98A3C"],
+      "ambient": "sfx_dock_clang",
+      "danger": 3,
+      "control": 3
+    }
+  ],
+  "roads": [
+    {
+      "id": "road_ring",
+      "name_key": "road.ring.name",
+      "level": "expressway",
+      "axis": "ring",
+      "center": null,
+      "from": [64, 64],
+      "to": [1216, 1216],
+      "width": 16,
+      "speed_limit": 100,
+      "lanes": 4,
+      "traffic_lights": false
+    },
+    {
+      "id": "road_tide_ave",
+      "name_key": "road.tide_ave.name",
+      "level": "arterial",
+      "axis": "ew",
+      "center": 600,
+      "from": [0, 600],
+      "to": [1280, 600],
+      "width": 12,
+      "speed_limit": 80,
+      "lanes": 4,
+      "traffic_lights": true
+    },
+    {
+      "id": "road_central_blvd",
+      "name_key": "road.central_blvd.name",
+      "level": "arterial",
+      "axis": "ns",
+      "center": 640,
+      "from": [640, 0],
+      "to": [640, 1280],
+      "width": 12,
+      "speed_limit": 80,
+      "lanes": 4,
+      "traffic_lights": true
+    },
+    {
+      "id": "road_northshore_rd",
+      "name_key": "road.northshore_rd.name",
+      "level": "arterial",
+      "axis": "ew",
+      "center": 240,
+      "from": [0, 240],
+      "to": [1280, 240],
+      "width": 10,
+      "speed_limit": 60,
+      "lanes": 4,
+      "traffic_lights": true
+    },
+    {
+      "id": "road_southbank_rd",
+      "name_key": "road.southbank_rd.name",
+      "level": "arterial",
+      "axis": "ew",
+      "center": 1040,
+      "from": [0, 1040],
+      "to": [1280, 1040],
+      "width": 10,
+      "speed_limit": 60,
+      "lanes": 4,
+      "traffic_lights": true
+    },
+    {
+      "id": "road_oldtown_st",
+      "name_key": "road.oldtown_st.name",
+      "level": "collector",
+      "axis": "ns",
+      "center": 240,
+      "from": [240, 240],
+      "to": [240, 1040],
+      "width": 8,
+      "speed_limit": 50,
+      "lanes": 2,
+      "traffic_lights": true
+    },
+    {
+      "id": "road_port_ave",
+      "name_key": "road.port_ave.name",
+      "level": "arterial",
+      "axis": "ns",
+      "center": 1040,
+      "from": [1040, 240],
+      "to": [1040, 1040],
+      "width": 12,
+      "speed_limit": 70,
+      "lanes": 4,
+      "traffic_lights": true
+    },
+    {
+      "id": "road_crown_ridge",
+      "name_key": "road.crown_ridge.name",
+      "level": "collector",
+      "axis": "ns",
+      "center": 160,
+      "from": [160, 0],
+      "to": [160, 600],
+      "width": 8,
+      "speed_limit": 50,
+      "lanes": 2,
+      "traffic_lights": false
+    },
+    {
+      "id": "road_southport_rd",
+      "name_key": "road.southport_rd.name",
+      "level": "collector",
+      "axis": "ns",
+      "center": 1120,
+      "from": [1120, 880],
+      "to": [1120, 1216],
+      "width": 10,
+      "speed_limit": 60,
+      "lanes": 2,
+      "traffic_lights": true
+    },
+    {
+      "id": "road_ocean_drive",
+      "name_key": "road.ocean_drive.name",
+      "level": "collector",
+      "axis": "ew",
+      "center": 1140,
+      "from": [0, 1140],
+      "to": [980, 1140],
+      "width": 8,
+      "speed_limit": 50,
+      "lanes": 2,
+      "traffic_lights": true
+    },
+    {
+      "id": "road_marsh_trail",
+      "name_key": "road.marsh_trail.name",
+      "level": "dirt",
+      "axis": "curve",
+      "center": null,
+      "from": [520, 1180],
+      "to": [980, 960],
+      "width": 6,
+      "speed_limit": 40,
+      "lanes": 2,
+      "traffic_lights": false
+    },
+    {
+      "id": "road_airstrip",
+      "name_key": "road.airstrip.name",
+      "level": "service",
+      "axis": "ew",
+      "center": 180,
+      "from": [880, 180],
+      "to": [1240, 180],
+      "width": 8,
+      "speed_limit": 40,
+      "lanes": 2,
+      "traffic_lights": false
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi_mo_garage",
+      "name_key": "poi.mo_garage.name",
+      "district": "dist_oldtown",
+      "door": [210.0, 520.0],
+      "interior": "int_mo_garage",
+      "type": "garage",
+      "unlock": "start",
+      "icon": "garage"
+    },
+    {
+      "id": "poi_kyle_apartment",
+      "name_key": "poi.kyle_apartment.name",
+      "district": "dist_oldtown",
+      "door": [252.0, 560.0],
+      "interior": "int_apartment_small",
+      "type": "safehouse",
+      "unlock": "start",
+      "icon": "safehouse"
+    },
+    {
+      "id": "poi_quickmart_oldtown",
+      "name_key": "poi.quickmart_oldtown.name",
+      "district": "dist_oldtown",
+      "door": [330.0, 470.0],
+      "interior": "int_convenience",
+      "type": "convenience",
+      "unlock": "start",
+      "icon": "shop"
+    },
+    {
+      "id": "poi_quickmart_north",
+      "name_key": "poi.quickmart_north.name",
+      "district": "dist_northshore",
+      "door": [680.0, 280.0],
+      "interior": "int_convenience",
+      "type": "convenience",
+      "unlock": "start",
+      "icon": "shop"
+    },
+    {
+      "id": "poi_quickmart_beach",
+      "name_key": "poi.quickmart_beach.name",
+      "district": "dist_south_beach",
+      "door": [420.0, 1020.0],
+      "interior": "int_convenience",
+      "type": "convenience",
+      "unlock": "start",
+      "icon": "shop"
+    },
+    {
+      "id": "poi_pawn_oldtown",
+      "name_key": "poi.pawn_oldtown.name",
+      "district": "dist_oldtown",
+      "door": [180.0, 760.0],
+      "interior": "int_pawnshop",
+      "type": "pawn",
+      "unlock": "start",
+      "icon": "shop"
+    },
+    {
+      "id": "poi_pawn_ironport",
+      "name_key": "poi.pawn_ironport.name",
+      "district": "dist_ironport",
+      "door": [900.0, 600.0],
+      "interior": "int_pawnshop",
+      "type": "pawn",
+      "unlock": "start",
+      "icon": "shop"
+    },
+    {
+      "id": "poi_clinic_oldtown",
+      "name_key": "poi.clinic_oldtown.name",
+      "district": "dist_oldtown",
+      "door": [120.0, 540.0],
+      "interior": "int_clinic",
+      "type": "hospital",
+      "unlock": "start",
+      "icon": "hospital"
+    },
+    {
+      "id": "poi_iron_arms_oldtown",
+      "name_key": "poi.iron_arms_oldtown.name",
+      "district": "dist_oldtown",
+      "door": [300.0, 700.0],
+      "interior": "int_gunshop",
+      "type": "weapon",
+      "unlock": "mission.m04_dockside_heat.done",
+      "icon": "weapon"
+    },
+    {
+      "id": "poi_impound",
+      "name_key": "poi.impound.name",
+      "district": "dist_oldtown",
+      "door": [380.0, 840.0],
+      "interior": "int_office",
+      "type": "service",
+      "unlock": "start",
+      "icon": "service"
+    },
+    {
+      "id": "poi_police_hq",
+      "name_key": "poi.police_hq.name",
+      "district": "dist_downtown",
+      "door": [600.0, 420.0],
+      "interior": "int_police_hq",
+      "type": "police",
+      "unlock": "mission.m07_inside_man.done",
+      "icon": "police"
+    },
+    {
+      "id": "poi_tide_tower",
+      "name_key": "poi.tide_tower.name",
+      "district": "dist_downtown",
+      "door": [690.0, 540.0],
+      "interior": "int_tide_lobby",
+      "type": "landmark",
+      "unlock": "mission.m11_crown_of_glass.done",
+      "icon": "landmark"
+    },
+    {
+      "id": "poi_central_mall",
+      "name_key": "poi.central_mall.name",
+      "district": "dist_downtown",
+      "door": [560.0, 620.0],
+      "interior": "int_mall",
+      "type": "shop",
+      "unlock": "start",
+      "icon": "shop"
+    },
+    {
+      "id": "poi_hospital",
+      "name_key": "poi.hospital.name",
+      "district": "dist_northshore",
+      "door": [600.0, 200.0],
+      "interior": "int_hospital",
+      "type": "hospital",
+      "unlock": "start",
+      "icon": "hospital"
+    },
+    {
+      "id": "poi_north_apartment",
+      "name_key": "poi.north_apartment.name",
+      "district": "dist_northshore",
+      "door": [700.0, 260.0],
+      "interior": "int_apartment_medium",
+      "type": "safehouse",
+      "unlock": "purchase",
+      "icon": "safehouse"
+    },
+    {
+      "id": "poi_golf_club",
+      "name_key": "poi.golf_club.name",
+      "district": "dist_crown_hills",
+      "door": [300.0, 140.0],
+      "interior": "int_golf_club",
+      "type": "landmark",
+      "unlock": "mission.m11_crown_of_glass.done",
+      "icon": "landmark"
+    },
+    {
+      "id": "poi_crown_villa",
+      "name_key": "poi.crown_villa.name",
+      "district": "dist_crown_hills",
+      "door": [180.0, 100.0],
+      "interior": "int_villa",
+      "type": "safehouse",
+      "unlock": "purchase",
+      "icon": "safehouse"
+    },
+    {
+      "id": "poi_cable_car",
+      "name_key": "poi.cable_car.name",
+      "district": "dist_crown_hills",
+      "door": [380.0, 260.0],
+      "interior": "int_cable_station",
+      "type": "landmark",
+      "unlock": "start",
+      "icon": "landmark"
+    },
+    {
+      "id": "poi_trailer_park",
+      "name_key": "poi.trailer_park.name",
+      "district": "dist_saltmarsh",
+      "door": [1000.0, 220.0],
+      "interior": "int_trailer",
+      "type": "outdoor",
+      "unlock": "start",
+      "icon": "landmark"
+    },
+    {
+      "id": "poi_airstrip",
+      "name_key": "poi.airstrip.name",
+      "district": "dist_saltmarsh",
+      "door": [1060.0, 180.0],
+      "interior": "outdoor",
+      "type": "outdoor",
+      "unlock": "start",
+      "icon": "landmark"
+    },
+    {
+      "id": "poi_iron_arms_ironport",
+      "name_key": "poi.iron_arms_ironport.name",
+      "district": "dist_ironport",
+      "door": [940.0, 650.0],
+      "interior": "int_gunshop",
+      "type": "weapon",
+      "unlock": "mission.m04_dockside_heat.done",
+      "icon": "weapon"
+    },
+    {
+      "id": "poi_turbo_garage",
+      "name_key": "poi.turbo_garage.name",
+      "district": "dist_ironport",
+      "door": [1100.0, 720.0],
+      "interior": "int_turbo_garage",
+      "type": "garage",
+      "unlock": "mission.m03_clean_ride.done",
+      "icon": "garage"
+    },
+    {
+      "id": "poi_docks_warehouse",
+      "name_key": "poi.docks_warehouse.name",
+      "district": "dist_ironport",
+      "door": [1140.0, 470.0],
+      "interior": "int_warehouse",
+      "type": "mission",
+      "unlock": "mission.m04_dockside_heat.done",
+      "icon": "mission"
+    },
+    {
+      "id": "poi_serpent_hq",
+      "name_key": "poi.serpent_hq.name",
+      "district": "dist_ironport",
+      "door": [1180.0, 780.0],
+      "interior": "int_warehouse_large",
+      "type": "mission",
+      "unlock": "mission.m10_harbor_storm.done",
+      "icon": "mission"
+    },
+    {
+      "id": "poi_port_loft",
+      "name_key": "poi.port_loft.name",
+      "district": "dist_ironport",
+      "door": [1200.0, 820.0],
+      "interior": "int_loft",
+      "type": "safehouse",
+      "unlock": "purchase",
+      "icon": "safehouse"
+    },
+    {
+      "id": "poi_neon_club",
+      "name_key": "poi.neon_club.name",
+      "district": "dist_south_beach",
+      "door": [460.0, 1120.0],
+      "interior": "int_nightclub",
+      "type": "nightclub",
+      "unlock": "mission.m06_neon_deal.done",
+      "icon": "nightclub"
+    },
+    {
+      "id": "poi_beach_loft",
+      "name_key": "poi.beach_loft.name",
+      "district": "dist_south_beach",
+      "door": [350.0, 1080.0],
+      "interior": "int_loft",
+      "type": "safehouse",
+      "unlock": "purchase",
+      "icon": "safehouse"
+    },
+    {
+      "id": "poi_iron_arms_beach",
+      "name_key": "poi.iron_arms_beach.name",
+      "district": "dist_south_beach",
+      "door": [300.0, 1000.0],
+      "interior": "int_gunshop",
+      "type": "weapon",
+      "unlock": "mission.m04_dockside_heat.done",
+      "icon": "weapon"
+    },
+    {
+      "id": "poi_south_clinic",
+      "name_key": "poi.south_clinic.name",
+      "district": "dist_south_beach",
+      "door": [480.0, 1050.0],
+      "interior": "int_clinic",
+      "type": "hospital",
+      "unlock": "start",
+      "icon": "hospital"
+    },
+    {
+      "id": "poi_southport_coldstore",
+      "name_key": "poi.southport_coldstore.name",
+      "district": "dist_southport",
+      "door": [1100.0, 1120.0],
+      "interior": "int_coldstore",
+      "type": "mission",
+      "unlock": "mission.m12_last_ride.done",
+      "icon": "mission"
+    },
+    {
+      "id": "poi_blackwater_chapel",
+      "name_key": "poi.blackwater_chapel.name",
+      "district": "dist_blackwater",
+      "door": [760.0, 1080.0],
+      "interior": "int_chapel",
+      "type": "mission",
+      "unlock": "mission.m09_betrayal.done",
+      "icon": "mission"
+    }
+  ],
+  "spawns": [
+    { "id": "spawn_oldtown", "district": "dist_oldtown", "position": [252.0, 560.0] },
+    { "id": "spawn_downtown", "district": "dist_downtown", "position": [560.0, 620.0] },
+    { "id": "spawn_ironport", "district": "dist_ironport", "position": [940.0, 650.0] },
+    { "id": "spawn_northshore", "district": "dist_northshore", "position": [600.0, 200.0] },
+    { "id": "spawn_crown_hills", "district": "dist_crown_hills", "position": [300.0, 140.0] },
+    { "id": "spawn_saltmarsh", "district": "dist_saltmarsh", "position": [1000.0, 220.0] },
+    { "id": "spawn_south_beach", "district": "dist_south_beach", "position": [460.0, 1120.0] },
+    { "id": "spawn_blackwater", "district": "dist_blackwater", "position": [760.0, 1080.0] },
+    { "id": "spawn_southport", "district": "dist_southport", "position": [1100.0, 1120.0] }
+  ],
+  "weather": [
+    {
+      "id": "clear",
+      "name_key": "weather.clear.name",
+      "visibility_m": 200,
+      "grip_multiplier": 1.0,
+      "ped_density_multiplier": 1.0,
+      "traffic_speed_multiplier": 1.0,
+      "light_multiplier": 1.0
+    },
+    {
+      "id": "cloudy",
+      "name_key": "weather.cloudy.name",
+      "visibility_m": 160,
+      "grip_multiplier": 1.0,
+      "ped_density_multiplier": 0.95,
+      "traffic_speed_multiplier": 1.0,
+      "light_multiplier": 0.9
+    },
+    {
+      "id": "rain",
+      "name_key": "weather.rain.name",
+      "visibility_m": 80,
+      "grip_multiplier": 0.9,
+      "ped_density_multiplier": 0.7,
+      "traffic_speed_multiplier": 0.9,
+      "light_multiplier": 0.8
+    },
+    {
+      "id": "storm",
+      "name_key": "weather.storm.name",
+      "visibility_m": 60,
+      "grip_multiplier": 0.8,
+      "ped_density_multiplier": 0.4,
+      "traffic_speed_multiplier": 0.75,
+      "light_multiplier": 0.65
+    },
+    {
+      "id": "fog",
+      "name_key": "weather.fog.name",
+      "visibility_m": 30,
+      "grip_multiplier": 0.95,
+      "ped_density_multiplier": 0.8,
+      "traffic_speed_multiplier": 0.7,
+      "light_multiplier": 0.85
+    }
+  ]
+}

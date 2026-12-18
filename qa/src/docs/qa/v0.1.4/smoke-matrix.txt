@@ -1,0 +1,109 @@
+# Blacktide v0.1.4 冒烟与平台证据矩阵
+
+生成日期：2026-12-18
+工程：Godot 4.7.2 stable / GDScript / Compatibility
+分支：`feat/v0.1.4`
+
+## 1. 自动冒烟（64 项）
+
+| 档位 | requested | actual | 结果 | 日志 | 截图 |
+| --- | --- | --- | --- | --- | --- |
+| 1280×720 | 1280×720 | 1280×720 | 64/64 PASS，failures=0 | `build/smoke-v0.1.4.log` | `build/shots-v0.1.4/1280x720/`（57 张） |
+| 1920×1080 | 1920×1080 | 1920×1080 | 64/64 PASS，failures=0 | `build/smoke-1080p.log` | `build/shots-v0.1.4/1920x1080/`（57 张） |
+| 2560×1440 | 2560×1440 | 2560×1440 | 64/64 PASS，failures=0 | `build/smoke-1440p.log` | `build/shots-v0.1.4/2560x1440/`（57 张） |
+
+- 三档 `actual == requested`，无 `SCRIPT ERROR`；旧 55 项断言与通过条件未改写。
+- 新增 9 项：`modal_stack_esc`、`modal_lifo_pause_scope`、`modal_idempotent_double_esc`、`m03_defend_live`、`m03_revision_migration`、`arrest_police_hold_fire`、`night_contrast_state`、`qa_input_menu_flow`、`qa_input_m03_flow`。
+- 截图 42 → 57 张：旧 0~41 编号/顺序不变，新增 42~56 共 15 张。
+- 退出期：1440p 偶发 ObjectDB/资源 “still in use” 告警，发生在 `quit()` 之后，运行期断言与截图正常；详见 `platform-verification.md` §9。
+
+### 1.1 旧 55 项（v0.1.3 保留，逐项 PASS）
+
+| # | 标签 | # | 标签 | # | 标签 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | i18n_menu_buttons | 20 | world_labels_i18n | 39 | mission_abandon_reavailable |
+| 2 | game scene created | 21 | i18n_key_parity | 40 | mission_fail_guidance |
+| 3 | spawn health 100 | 22 | no_hardcoded_ui_text | 41 | arrest_by_cop |
+| 4 | player movement tick | 23 | save_slots_independent | 42 | arrest_surrender |
+| 5 | gunshop opens | 24 | autosave_readonly | 43 | arrest_blocked_3stars |
+| 6 | player enters vehicle | 25 | save_bak_recover | 44 | arrest_fails_mission |
+| 7 | vehicle drives | 26 | save_v1_migration | 45 | weapons_melee_grenade |
+| 8 | mission active after dialog | 27 | save_summary_i18n | 46 | m01_full_playthrough |
+| 9 | robbery_no_input_no_wanted | 28 | save_probe_corrupt | 47 | m02_full_playthrough |
+| 10 | robbery_hold_e_once | 29 | load_vehicle_restores | 48 | notify_before_hud_setup |
+| 11 | robbery_blocked_in_ui | 30 | welcome_once | 49 | death_fail_no_overlap |
+| 12 | shop_freezes_world | 31 | load_safe_spawn | 50 | arrest_invulnerable |
+| 13 | map_freezes_world | 32 | load_invuln | 51 | marker_i18n_paused |
+| 14 | pause menu opens | 33 | traffic_ambulance_bus | 52 | wanted_star_backplate |
+| 15 | modal_nested_close | 34 | vehicle_visual_snap | 53 | save_panel_opaque |
+| 16 | fullscreen_any_ui | 35 | mission packages spawned | 54 | ambulance_bus_visual |
+| 17 | i18n_pause | 36 | mission completed | 55 | m03_full_playthrough |
+| 18 | i18n_settings | 37 | mission_checkpoint_retry | | |
+| 19 | i18n_shop | 38 | mission_death_no_hospital | | |
+
+### 1.2 新增 9 项（v0.1.4，逐项通过条件）
+
+| # | 标签 | 通过条件 | 证据 |
+| --- | --- | --- | --- |
+| 56 | modal_stack_esc | 8 种组合 + pause+map LIFO：Esc 只关栈顶、世界只在暂停类模态下暂停、对话 Esc 不接取 | 截图 42~49；`[MODAL]` 断言 |
+| 57 | modal_lifo_pause_scope | 强制 pause+map 两层：第一次 Esc 后 `top=pause`、仍暂停；第二次后 depth=0、恢复 | 日志断言 |
+| 58 | modal_idempotent_double_esc | 同帧双 Esc 正确弹两层；重复关闭同一面板不减少其他层 | 日志断言 |
+| 59 | m03_defend_live | 真实跑满 60 s：3 波、生成 9、峰值 ≤6、不跳波、s4 检查点、奖励正确 | `[M03-LIVE]`；截图 50~52 |
+| 60 | m03_revision_migration | 旧进行中清空并提示一次；旧完成补 `main_index=3`；旧失败保留；旧摘要“码头火并”仍显示；revision=2 正常恢复 | `[M03-MIGRATION]`；截图 53 |
+| 61 | arrest_police_hold_fire | 被捕 0.3~1.2 s 警察不开火、玩家血量不变；释放后恢复开火；3 星拒捕 | `[ARREST-FIRE]` |
+| 62 | night_contrast_state | 23:30 角色提亮 1.16、轮廓光 0.34、地面 >1.0；12:00 恢复；19:30→20:30 平滑过渡 | `[NIGHT]`；截图 54 |
+| 63 | qa_input_menu_flow | 引擎注入点击/按键跑通 F1~F7，全部 PASS | `build/qa-input-v0.1.4/qa-input-smoke.log`；截图 55 |
+| 64 | qa_input_m03_flow | F8~F10 跑通：接取/对话/抢车/喷漆/奖励/模态组合 | 同上；截图 56 |
+
+## 2. 引擎内 QA 输入（`--qa-input`）
+
+```bash
+./Godot_v4.7.2-stable_linux.x86_64 --path . -- --qa-input
+```
+
+- 输入方式：`Input.parse_input_event` 注入鼠标/按键，点击按钮中心；对话推进使用交互键；**scripted，不是人工通过（H-01）**。
+- 结果：F1~F10 全部 PASS，连续运行 2 次均 `failures=0`。
+- 日志：`build/qa-input-v0.1.4/qa-input.log`（第二次）、`qa-input-run1.log`（第一次）、`qa-input-smoke.log`（冒烟内复用）。
+- 截图：`build/qa-input-v0.1.4/qa_input_menu.png`、`qa_input_m03.png`。
+
+| 流程 | 覆盖 | 结果 |
+| --- | --- | --- |
+| F1 | 启动→主菜单→点击新游戏→世界 | PASS |
+| F2 | Esc 暂停→点击继续 | PASS |
+| F3 | 暂停→设置→切语言 EN/中文→关闭返回 | PASS |
+| F4 | 暂停→保存→槽 3→返回 | PASS |
+| F5 | 暂停→读取→槽 3→场景重载恢复 | PASS |
+| F6 | 便利店→E 打开→点击购买护甲→Esc | PASS |
+| F7 | M 地图→Esc | PASS |
+| F8 | M03 接取→6 行对话→阶段推进 | PASS |
+| F9 | 抢车→防守（调试跳过，仅验奖励链）→喷漆→交付→$1,200+护甲 50+M04 可接 | PASS |
+| F10 | 暂停中 M 无效、F1 帮助、失败结果 Esc | PASS |
+
+## 3. 帧率采样（软件渲染 llvmpipe，100 次 × 0.1 s）
+
+| 档位 | 中位 FPS | p1 | 区间 |
+| --- | --- | --- | --- |
+| 1280×720 | 32 | 30 | 30–35 |
+| 1920×1080 | 19 | 16 | 16–21 |
+| 2560×1440 | 12 | 10 | 10–13 |
+
+说明：本环境无 GPU，Godot 走 llvmpipe 软件光栅；该数据只用于“无 GPU 条件下的回归参考”，**不能替代 GPU 性能结论**。
+
+## 4. 平台结论
+
+| 平台 / 项 | 结论 | 证据 / 缺失 |
+| --- | --- | --- |
+| Linux x86_64 原生 | **通过** | 三档 `actual==requested`、64/64；导出包实机启动无脚本错误 |
+| 1920×1080 | **通过** | 见上表 |
+| 2560×1440 | **通过**（自定义 xrandr 模式 `2560x1440_60`） | 见上表 |
+| Windows 实机 | **BLOCKED** | 已导出 `Blacktide.exe`，但本沙箱无 Windows 实机/VM，无法双击验证；不以“zip 结构完整”代替通过 |
+| GPU 性能 | **BLOCKED** | 本环境无 GPU，仅 llvmpipe；无显卡 1080p/1440p 帧率与显存数据 |
+| 音频 25 项 | **BLOCKED** | 音频设备打开失败并回退 dummy（`ERR_CANT_OPEN`），无法听测 |
+| Xvfb + xdotool 外部输入 | **通过（仅注入可行性）** | `xdotool key F11` 使窗口 1280×630→1280×720 全屏并还原，证明 XTest 可驱动；仍属 scripted，不能替代人工验收 |
+
+解除 BLOCKED 所需条件：
+
+1. Windows：Windows 10/11 x86_64 实机或 VM，运行 `Blacktide.exe`，确认主菜单、新游戏、存档、退出四项。
+2. GPU：带 OpenGL 3.3 的显卡机器，1080p/1440p 各采样 ≥60 s，记录中位与 p1。
+3. 音频：真实输出设备，按 25 项听测表逐项打勾。
+4. 人工验收：按 `docs/qa/v0.1.4/manual-regression.md` 由真人执行，H-01 不计入自动证据。
