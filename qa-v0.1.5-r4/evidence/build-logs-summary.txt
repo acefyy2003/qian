@@ -1,0 +1,24 @@
+== build smoke_r4_720p.log
+PASS=85
+ SHOT=70
+ flushing=4
+== build smoke_r4_1080p.log
+PASS=86
+ SHOT=70
+ flushing=2
+== build smoke_r4_1440p.log
+PASS=86
+ SHOT=70
+ flushing=0
+== mine 720
+PASS=86
+ SHOT=70
+ flushing=2
+== mine 1080
+PASS=86
+ SHOT=70
+ flushing=0
+== mine 1440
+PASS=86
+ SHOT=70
+ flushing=2
